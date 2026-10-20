@@ -50,6 +50,9 @@
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.
+* The `python` backend no longer rescans a partially read string, number
+  or literal from its start every time a new chunk of input arrives,
+  which made parsing a single long lexeme quadratic in its length (#192).
 
 ## [3.6.0]
 
