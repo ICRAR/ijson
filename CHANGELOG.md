@@ -50,6 +50,10 @@
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.
+* The `yajl2_c` backend no longer crashes when `parse()` is given unbalanced
+  user-provided events (e.g. an `end_map` with no matching `start_map`,
+  or a `map_key` outside a map). It now raises `IndexError`/`TypeError`
+  like the `python` backend does, instead of reading past its path stack (#189).
 
 ## [3.6.0]
 
