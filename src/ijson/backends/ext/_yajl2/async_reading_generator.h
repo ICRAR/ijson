@@ -30,6 +30,10 @@ typedef struct {
 	PyObject *events;
 	Py_ssize_t index;
 	int file_exhausted;
+	/* An error raised while parsing, held back until the events before it are out */
+	PyObject *error_type;
+	PyObject *error_value;
+	PyObject *error_traceback;
 } async_reading_generator;
 
 /*

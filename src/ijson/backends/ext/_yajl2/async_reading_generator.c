@@ -25,6 +25,9 @@ static int async_reading_generator_init(async_reading_generator *self, PyObject 
 	self->events = NULL;
 	self->index = 0;
 	self->file_exhausted = 0;
+	self->error_type = NULL;
+	self->error_value = NULL;
+	self->error_traceback = NULL;
 
 	M1_Z(PyArg_ParseTuple(args, "OO", &self->file, &self->buf_size));
 	Py_INCREF(self->file);
@@ -54,6 +57,9 @@ static void async_reading_generator_dealloc(async_reading_generator *self)
 	Py_XDECREF(self->read_func);
 	Py_XDECREF(self->file);
 	Py_XDECREF(self->coro);
+	Py_XDECREF(self->error_type);
+	Py_XDECREF(self->error_value);
+	Py_XDECREF(self->error_traceback);
 	Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
@@ -125,6 +131,12 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	if (maybe_pop_event(gen)) {
 		return NULL;
 	}
+	// Every event before a parsing error is out: raise the error
+	if (gen->error_type != NULL) {
+		PyErr_Restore(gen->error_type, gen->error_value, gen->error_traceback);
+		gen->error_type = gen->error_value = gen->error_traceback = NULL;
+		return NULL;
+	}
 	// No events available and nothing else to read, we are done
 	if (gen->file_exhausted) {
 		PyErr_SetNone(PyExc_StopAsyncIteration);
@@ -189,7 +201,16 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	PyObject *res = ijson_yajl_parse(basic_parse_basecoro, view.buf, view.len);
 	PyBuffer_Release(&view);
 	Py_DECREF(buffer);
-	N_N(res);
+	if (res == NULL) {
+		// Like utils.coros2gen, hand out the events produced before the error first
+		if (PyList_Size(gen->events) - gen->index <= 0) {
+			return NULL;
+		}
+		PyErr_Fetch(&gen->error_type, &gen->error_value, &gen->error_traceback);
+		gen->file_exhausted = 1;
+		maybe_pop_event(gen);
+		return NULL;
+	}
 	Py_DECREF(res);
 
 	// values are returned via StopIteration exception values

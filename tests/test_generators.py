@@ -1,9 +1,11 @@
+import asyncio
 import io
 
 import pytest
 
 from ijson import common
 
+from .support.async_ import AsyncReader
 from .test_base import JSON,  JSON_EVENTS, PARTIAL_ARRAY_JSONS, INVALID_JSONS
 
 
@@ -42,6 +44,24 @@ def test_extra_content_still_generates_results(backend):
         for event in backend.basic_parse(JSON + b"#"):
             events.append(event)
     assert events == JSON_EVENTS
+
+def test_items_before_an_error_are_generated(backend):
+    """Items parsed before an error come out first, from the sync and the async iterators"""
+    data = b'[1, 2, BAD]'
+    items = []
+    with pytest.raises(common.JSONError):
+        for item in backend.items_gen(io.BytesIO(data), 'item'):
+            items.append(item)
+
+    async def collect():
+        found = []
+        with pytest.raises(common.JSONError):
+            async for item in backend.items_async(AsyncReader(data), 'item'):
+                found.append(item)
+        return found
+
+    assert items == [1, 2]
+    assert asyncio.run(collect()) == [1, 2]
 
 def test_boundary_lexeme(backend):
     buf_size = JSON.index(b'false') + 1
