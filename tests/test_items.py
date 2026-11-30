@@ -90,6 +90,10 @@ def test_multiple_values_with_comments(adaptor, json):
         json, "", multiple_values=True, allow_comments=True,
     )
     with pytest.raises(JSONError):
+        adaptor.items(b'/* comment */ {"a": 1}', "")
+    with pytest.raises(JSONError):
+        adaptor.items(b'{"a": 1} {"b": 2}', "")
+    with pytest.raises(JSONError):
         adaptor.items(json, "", multiple_values=True, allow_comments=False)
     with pytest.raises(JSONError):
         adaptor.items(json, "", multiple_values=False, allow_comments=True)
