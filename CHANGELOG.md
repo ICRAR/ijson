@@ -2,6 +2,9 @@
 
 ## Development
 
+* The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
+  on Apple ARM64, where the variadic `yajl_config` call needs its fixed
+  argument types declared explicitly.
 * Fixed handling of integers longer than `sys.get_int_max_str_digits()`:
   the `yajl2_c` backend no longer crashes on them, and all backends
   now raise the `ValueError` produced by `int()` (#188).
