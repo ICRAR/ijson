@@ -150,10 +150,27 @@ def test_leading_plus_sign(adaptor, json):
     _raises_json_error(adaptor, json)
 
 
-@pytest.mark.parametrize("json", ('[\N{FULLWIDTH DIGIT ONE}]', '\N{ARABIC-INDIC DIGIT THREE}', '[1,\N{DEVANAGARI DIGIT SEVEN}]'))
+@pytest.mark.parametrize("json", (
+    '[\N{FULLWIDTH DIGIT ONE}]',
+    '\N{ARABIC-INDIC DIGIT THREE}',
+    '[1,\N{DEVANAGARI DIGIT SEVEN}]',
+    '\N{SEGMENTED DIGIT ONE}\N{SEGMENTED DIGIT TWO}',
+    '{"a": \N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}}',
+))
 def test_non_ascii_digits(adaptor, json):
     """only ASCII digits form JSON numbers"""
     _raises_json_error(adaptor, json.encode('utf-8'))
+
+
+def test_non_ascii_digits_in_strings(adaptor):
+    """non-ASCII digits are still fine inside strings"""
+    json = '{"a": "\N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}"}'.encode('utf-8')
+    assert [
+        ('start_map', None),
+        ('map_key', 'a'),
+        ('string', '\N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}'),
+        ('end_map', None),
+    ] == adaptor.basic_parse(json)
 
 
 @pytest.mark.parametrize("separator", ('\x1c', '\x1f', '\x85', '\xa0', '\N{LINE SEPARATOR}', '\N{IDEOGRAPHIC SPACE}'))
