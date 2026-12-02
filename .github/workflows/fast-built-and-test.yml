@@ -45,6 +45,12 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: sudo apt install libyajl-dev
 
+      - name: Install Yajl (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sh .github/tools/install_yajl.sh
+          echo "YAJL_DLL=$RUNNER_TEMP/yajl/lib/libyajl.dylib" >> "$GITHUB_ENV"
+
       - name: Build ijson
         env:
           IJSON_EMBED_YAJL: ${{ matrix.os != 'ubuntu-latest' && '1' || '0' }}
@@ -54,6 +60,10 @@ jobs:
         # On riscv64, use the newest cffi with a RISE wheel instead of
         # building a newer PyPI sdist, which needs libffi headers
         run: uv pip install -r test-requirements.txt ${{ matrix.os == 'ubuntu-24.04-riscv' && '--only-binary cffi' || '' }}
+
+      - name: Check yajl2 backend is available
+        if: runner.os == 'macOS'
+        run: python -c "import ijson; ijson.get_backend('yajl2')"
 
       - name: Run unittests
         run: pytest -vv
