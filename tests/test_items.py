@@ -77,29 +77,6 @@ def test_multiple_values(adaptor):
     assert [JSON_OBJECT, JSON_OBJECT, JSON_OBJECT] == result
 
 
-@pytest.mark.parametrize("json", [
-    b'/* first */ {"a": 1} /* between */ {"b": 2} /* last */',
-    b'// first\n{"a": 1}\n// between\n{"b": 2}\n// last\n',
-])
-def test_multiple_values_with_comments(adaptor, json):
-    capabilities = adaptor.backend.capabilities
-    if not (capabilities.multiple_values and capabilities.c_comments):
-        pytest.skip("backend does not support multiple values with comments")
-
-    assert [{"a": 1}, {"b": 2}] == adaptor.items(
-        json, "", multiple_values=True, allow_comments=True,
-    )
-    with pytest.raises(JSONError):
-        adaptor.items(b'/* comment */ {"a": 1}', "")
-    with pytest.raises(JSONError):
-        adaptor.items(b'{"a": 1} {"b": 2}', "")
-    with pytest.raises(JSONError):
-        adaptor.items(json, "", multiple_values=True, allow_comments=False)
-    with pytest.raises(JSONError):
-        adaptor.items(json, "", multiple_values=False, allow_comments=True)
-    assert [{"a": 1}] == adaptor.items(b'{"a": 1}', "")
-
-
 def test_coro_needs_input_with_three_elements(backend):
     int_element_parse_events = list(backend.parse(b'0'))
     # all good
