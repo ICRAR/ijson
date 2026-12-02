@@ -202,12 +202,13 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	PyBuffer_Release(&view);
 	Py_DECREF(buffer);
 	if (res == NULL) {
+		// A parsing error ends the iteration: nothing more is read after it
+		gen->file_exhausted = 1;
 		// Like utils.coros2gen, hand out the events produced before the error first
 		if (PyList_Size(gen->events) - gen->index <= 0) {
 			return NULL;
 		}
 		PyErr_Fetch(&gen->error_type, &gen->error_value, &gen->error_traceback);
-		gen->file_exhausted = 1;
 		maybe_pop_event(gen);
 		return NULL;
 	}

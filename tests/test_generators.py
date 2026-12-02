@@ -63,6 +63,27 @@ def test_items_before_an_error_are_generated(backend):
     assert items == [1, 2]
     assert asyncio.run(collect()) == [1, 2]
 
+def test_async_iteration_stops_after_an_error(backend):
+    """An error with no events before it ends the async iteration: nothing more is read"""
+    class CountingReader(AsyncReader):
+        reads = 0
+        async def read(self, n=-1):
+            self.reads += 1
+            return await super().read(n)
+
+    async def run():
+        reader = CountingReader(b'BAD [1, 2]')
+        events = backend.basic_parse_async(reader, buf_size=4)
+        with pytest.raises(common.JSONError):
+            await events.__anext__()
+        reads_at_error = reader.reads
+        with pytest.raises(StopAsyncIteration):
+            await events.__anext__()
+        return reads_at_error, reader.reads
+
+    reads_at_error, reads_after = asyncio.run(run())
+    assert reads_after == reads_at_error
+
 def test_boundary_lexeme(backend):
     buf_size = JSON.index(b'false') + 1
     events = list(backend.basic_parse(JSON, buf_size=buf_size))
