@@ -21,6 +21,9 @@
 * The `python` backend now rejects numbers written with non-ASCII digits
   (e.g., `１` or `٣`), as the `yajl` backends already do.
   It used to accept them because `int()` and `float()` take any Unicode decimal digit.
+* The `python` backend now raises `ijson.JSONError` for strings with invalid
+  escapes (e.g., `"\q"`, `"\u12"`) or raw control characters,
+  as the `yajl` backends already do, instead of `json.JSONDecodeError`.
 * The `yajl2_c` backend now releases the result returned by the user-provided `read()` method
   even when it is not a bytes-like object.
 * The `python` backend correctly closes its internal generators
