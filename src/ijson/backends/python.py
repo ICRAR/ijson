@@ -298,7 +298,8 @@ def parse_string(symbol):
     try:
         return scanstring(symbol, 1)[0]
     except ValueError as e:
-        raise common.JSONError(str(e)) from e
+        msg = "problem parsing string value"
+        raise common.JSONError(msg) from e
 
 
 def basic_parse_basecoro(target, multiple_values=False, allow_comments=False,
