@@ -19,6 +19,11 @@ def _get_available_backends():
 _available_backends = _get_available_backends()
 
 
+@pytest.fixture(scope="session")
+def available_backends():
+    return _available_backends
+
+
 class InputType(enum.Enum):
     ASYNC_FILE = enum.auto()
     ASYNC_TYPES_COROUTINES_FILE = enum.auto()

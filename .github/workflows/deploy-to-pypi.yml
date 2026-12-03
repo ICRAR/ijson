@@ -75,18 +75,8 @@ jobs:
       # build uv from source
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Install Yajl (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          sh .github/tools/install_yajl.sh
-          echo "YAJL_DLL=$RUNNER_TEMP/yajl/lib/libyajl.dylib" >> "$GITHUB_ENV"
-
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
-        env:
-          CIBW_TEST_COMMAND_MACOS: >-
-            python -c "import ijson; ijson.get_backend('yajl2')" &&
-            pytest -vv {project}/tests
         with:
           output-dir: wheelhouse
 

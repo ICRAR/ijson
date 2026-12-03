@@ -47,9 +47,7 @@ jobs:
 
       - name: Install Yajl (macOS)
         if: runner.os == 'macOS'
-        run: |
-          sh .github/tools/install_yajl.sh
-          echo "YAJL_DLL=$RUNNER_TEMP/yajl/lib/libyajl.dylib" >> "$GITHUB_ENV"
+        run: sh .github/tools/install_yajl.sh
 
       - name: Build ijson
         env:
@@ -61,11 +59,9 @@ jobs:
         # building a newer PyPI sdist, which needs libffi headers
         run: uv pip install -r test-requirements.txt ${{ matrix.os == 'ubuntu-24.04-riscv' && '--only-binary cffi' || '' }}
 
-      - name: Check yajl2 backend is available
-        if: runner.os == 'macOS'
-        run: python -c "import ijson; ijson.get_backend('yajl2')"
-
       - name: Run unittests
+        env:
+          IJSON_EXPECTED_BACKENDS: ${{ runner.os == 'macOS' && 'yajl2_c yajl2 python' || '' }}
         run: pytest -vv
 
       - name: Run doctests
