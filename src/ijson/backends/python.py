@@ -293,7 +293,13 @@ def parse_value(target, multivalue, use_float):
 
 
 def parse_string(symbol):
-    return scanstring(symbol, 1)[0]
+    # scanstring raises json.JSONDecodeError for invalid escapes and raw
+    # control characters; report those as ijson errors like the other backends.
+    try:
+        return scanstring(symbol, 1)[0]
+    except ValueError as e:
+        msg = "problem parsing string value"
+        raise common.JSONError(msg) from e
 
 
 def basic_parse_basecoro(target, multiple_values=False, allow_comments=False,

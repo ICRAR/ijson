@@ -213,7 +213,11 @@ INVALID_JSONS = [
     b'[1, 2] dangling junk',   # dangling junk
     b'}',                      # no corresponding opening token
     b']',                      # no corresponding opening token
-    b'"\xa8"'                  # invalid UTF-8 byte sequence
+    b'"\xa8"',                 # invalid UTF-8 byte sequence
+    b'["a\\qb"]',              # invalid escape in a string
+    b'{"k\\x": 1}',            # invalid escape in a key
+    b'["\\u12"]',              # truncated \u escape
+    b'["a\x01b"]',             # raw control character in a string
 ]
 INVALID_JSON_WITH_DANGLING_JUNK = INVALID_JSONS[6]
 INCOMPLETE_JSONS = [
