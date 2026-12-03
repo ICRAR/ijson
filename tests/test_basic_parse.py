@@ -192,6 +192,16 @@ def test_incomplete_tokens(adaptor):
         _raises_incomplete_json_error(adaptor, json)
 
 
+def test_truncated_utf8_after_value(adaptor):
+    """Check that a truncated multi-byte UTF8 sequence at the end of the input
+    is invalid after a valid JSON value.
+    """
+    if not adaptor.backend.capabilities.incomplete_json_tokens_detection:
+        return
+    for json in (b'1\xc3', b'[1]\xe2\x82'):
+        _raises_json_error(adaptor, json)
+
+
 def test_invalid(adaptor):
     for json in INVALID_JSONS:
         if not adaptor.backend.capabilities.incomplete_json_tokens_detection and json == INVALID_JSON_WITH_DANGLING_JUNK:

@@ -32,8 +32,8 @@ def utf8_encoder(target):
     send = target.send
     while True:
         try:
-            final = False
             bdata = (yield)
+            final = len(bdata) == 0
         except GeneratorExit:
             final = True
             bdata = b''

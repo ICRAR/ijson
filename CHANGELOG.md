@@ -24,6 +24,10 @@
 * The `python` backend now raises `ijson.JSONError` for strings with invalid
   escapes (e.g., `"\q"`, `"\u12"`) or raw control characters,
   as the `yajl` backends already do, instead of `json.JSONDecodeError`.
+* The `python` backend now raises a `JSONError`
+  when the input ends with a truncated multi-byte UTF-8 sequence
+  after a complete value (e.g., `b'[1]\xc3'`),
+  as the `yajl2_c` backend already does.
 * The `yajl2_c` backend now releases the result returned by the user-provided `read()` method
   even when it is not a bytes-like object.
 * The `python` backend correctly closes its internal generators
