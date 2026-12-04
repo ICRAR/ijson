@@ -67,3 +67,49 @@ def test_from_iter_accepts_async_string_chunks_and_warns():
         assert await file_obj.read(1) == b""
 
     asyncio.run(main())
+
+
+def test_from_iter_skips_empty_chunks():
+    chunks = [b"", b'{"key":', b"", b'"value"}', b""]
+    file_obj = ijson.from_iter(iter(chunks))
+    assert file_obj.read(1) == b'{"key":'
+    assert file_obj.read(1) == b'"value"}'
+    assert file_obj.read(1) == b""
+
+
+def test_from_iter_skips_empty_async_chunks():
+    async def chunks():
+        yield b""
+        yield b'{"key":'
+        yield b""
+        yield b'"value"}'
+        yield b""
+
+    async def main():
+        file_obj = ijson.from_iter(chunks())
+        assert await file_obj.read(1) == b'{"key":'
+        assert await file_obj.read(1) == b'"value"}'
+        assert await file_obj.read(1) == b""
+
+    asyncio.run(main())
+
+
+def test_empty_chunk_does_not_end_the_document(backend):
+    chunks = [b"", b'{"key":', b"", b'"value"}', b""]
+    file_obj = ijson.from_iter(iter(chunks))
+    assert list(backend.items(file_obj, "")) == [{"key": "value"}]
+
+
+def test_empty_async_chunk_does_not_end_the_document(backend):
+    async def chunks():
+        yield b""
+        yield b'{"key":'
+        yield b""
+        yield b'"value"}'
+        yield b""
+
+    async def main():
+        file_obj = ijson.from_iter(chunks())
+        return [item async for item in backend.items_async(file_obj, "")]
+
+    assert asyncio.run(main()) == [{"key": "value"}]

@@ -73,6 +73,11 @@
   `yajl2_c` backend, instead of raising `TypeError`.
 * The `yajl2_c` backend now releases the code object it looks up on each
   asynchronous read to tell a generator-based coroutine from a normal awaitable.
+* `ijson.from_iter()` no longer treats an empty chunk coming out of the
+  iterable it was given as the end of the document. An empty `read()` result
+  means end of file, but an empty chunk doesn't mean the iterable is
+  exhausted, so documents split with one in them were silently truncated
+  or reported as incomplete.
 
 ## [3.6.0]
 
