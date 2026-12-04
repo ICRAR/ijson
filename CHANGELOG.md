@@ -55,6 +55,11 @@
   abandoned before the object being built is complete. The builder held the
   last key it was given and never released it when destroyed, so the key
   stayed alive for the life of the process.
+* `ijson.from_iter()` no longer treats an empty chunk coming out of the
+  iterable it was given as the end of the document. An empty `read()` result
+  means end of file, but an empty chunk doesn't mean the iterable is
+  exhausted, so documents split with one in them were silently truncated
+  or reported as incomplete.
 
 ## [3.6.0]
 
