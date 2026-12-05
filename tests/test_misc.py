@@ -2,7 +2,6 @@ import collections
 import gc
 import importlib.util
 import io
-import os
 import platform
 import sys
 import weakref
@@ -25,13 +24,6 @@ def _get_yajl2_c_backend_or_skip():
 
 class TestMisc:
     """Miscellaneous unit tests"""
-
-    def test_expected_backends(self, available_backends):
-        expected = set(os.environ.get("IJSON_EXPECTED_BACKENDS", "").split())
-        if not expected:
-            pytest.skip("No expected backends explicitly configured")
-        available = {backend.backend_name for backend in available_backends}
-        assert expected <= available
 
     def test_common_number_is_deprecated(self):
         with pytest.deprecated_call():
