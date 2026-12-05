@@ -61,7 +61,7 @@ jobs:
 
       - name: Run unittests
         env:
-          IJSON_EXPECTED_BACKENDS: ${{ runner.os == 'macOS' && 'yajl2_c yajl2 python' || '' }}
+          IJSON_TESTS_EXPECTED_BACKENDS: ${{ runner.os == 'macOS' && 'yajl2_c yajl2 python' || '' }}
         run: pytest -vv
 
       - name: Run doctests

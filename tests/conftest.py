@@ -15,7 +15,7 @@ def _get_available_backends():
             backends.append(ijson.get_backend(backend))
         except ImportError as exc:
             exceptions.append((backend, exc))
-    if expected := set(os.environ.get("IJSON_EXPECTED_BACKENDS", "").split()):
+    if expected := set(os.environ.get("IJSON_TESTS_EXPECTED_BACKENDS", "").split()):
         if expected - {backend.backend_name for backend in backends}:
             errors = "\n".join(f"** {name}: {exc}" for name, exc in exceptions)
             msg = f"Not all expected backends loaded.\nExpected: {expected}\nImport errors follow:\n{errors}"
