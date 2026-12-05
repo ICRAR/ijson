@@ -1,23 +1,16 @@
 #!/bin/sh
 
 install_unix() {
-	mkdir cextern/yajl/build; cd cextern/yajl/build
-	cmake .. -DCMAKE_C_FLAGS="-O3"
-	make all -j 4
-	make install
-}
-
-install_macos() {
-	# Wheel tests can run as either architecture on the same runner.
-	# A fresh build directory also supports local and concurrent wheel builds.
-	build_dir="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ijson-yajl.XXXXXX")"
-	cmake -S cextern/yajl -B "$build_dir" \
-		-DCMAKE_C_FLAGS="-O3" \
-		-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-		-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
-		-DCMAKE_INSTALL_PREFIX=/usr/local
-	cmake --build "$build_dir" --parallel 4
-	sudo "$(command -v cmake)" --install "$build_dir"
+	cd cextern/yajl
+	mkdir build
+	cmake . -B build -DCMAKE_C_FLAGS="-O3" "$@"
+	cmake --build build --parallel 4
+	if [ "$(id -u)" -eq 0 ]; then
+		sudo=""
+	else
+		sudo="sudo"
+	fi
+	$sudo cmake --install build
 }
 
 OS="`uname -s`"
@@ -27,8 +20,7 @@ case "$OS" in
 		echo "No extra step required in Windows"
 		;;
 	Darwin)
-		set -e
-		install_macos
+		install_unix -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 		;;
 	Linux)
 		install_unix
