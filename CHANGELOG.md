@@ -2,6 +2,11 @@
 
 ## Development
 
+* The `python` backend now raises an `IncompleteJSONError`
+  when the input ends with a truncated multi-byte UTF-8 sequence
+  after a complete value (e.g., `b'[1]\xc3'`),
+  as the `yajl2_c` backend already does.
+
 * Fixed handling of integers longer than `sys.get_int_max_str_digits()`:
   the `yajl2_c` backend no longer crashes on them, and all backends
   now raise the `ValueError` produced by `int()` (#188).

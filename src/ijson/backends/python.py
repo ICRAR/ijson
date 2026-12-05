@@ -38,7 +38,9 @@ def utf8_encoder(target):
             final = True
             bdata = b''
         try:
-            sdata = decode(bdata, final)
+            # An empty chunk signals the end of the input, so flush the decoder:
+            # a truncated multi-byte sequence left in it must be an error.
+            sdata = decode(bdata, final or not bdata)
         except UnicodeDecodeError as e:
             try:
                 target.close()

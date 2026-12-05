@@ -192,6 +192,20 @@ def test_incomplete_tokens(adaptor):
         _raises_incomplete_json_error(adaptor, json)
 
 
+def test_truncated_utf8_after_value(adaptor):
+    # A multi-byte UTF-8 sequence cut off at the end of the input is invalid
+    # even when it follows a complete JSON value.
+    if not adaptor.backend.capabilities.incomplete_json_tokens_detection:
+        return
+    for json in (b'{"a": 1}\xc3', b'[1] \xe2\x82'):
+        # The yajl2 and yajl2_cffi backends report trailing bytes as a plain
+        # JSONError; yajl2_c and python report an IncompleteJSONError.
+        if adaptor.backend.backend_name in ('python', 'yajl2_c'):
+            _raises_incomplete_json_error(adaptor, json)
+        else:
+            _raises_json_error(adaptor, json)
+
+
 def test_invalid(adaptor):
     for json in INVALID_JSONS:
         if not adaptor.backend.capabilities.incomplete_json_tokens_detection and json == INVALID_JSON_WITH_DANGLING_JUNK:
