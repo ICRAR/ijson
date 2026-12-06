@@ -8,6 +8,11 @@ import pytest
 from .support.async_ import AsyncReader
 
 
+# A member whose value is an object, with a key long enough that CPython gives
+# out a fresh string object for it rather than a cached one
+OBJECT_VALUE_JSON = b'{"a": {"%s": 0}}' % (b'k' * 1000,)
+
+
 def _memusage():
     """memory usage in MB. getrusage defaults to KB on Linux."""
     import resource
@@ -56,6 +61,7 @@ def _memory_leak_detection():
             "parse": lambda backend: backend.parse_gen(io.BytesIO(b'[1, 2, 3, 4, 5]')),
             "items": lambda backend: backend.items_gen(io.BytesIO(b'[1, 2, 3, 4, 5]'), 'item'),
             "kvitems": lambda backend: backend.kvitems_gen(io.BytesIO(b'{"a": 0, "b": 1, "c": 2}'), ''),
+            "kvitems_object_value": lambda backend: backend.kvitems_gen(io.BytesIO(OBJECT_VALUE_JSON), ''),
         }.items()
     ]
 )

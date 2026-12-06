@@ -41,6 +41,7 @@ static inline
 void builder_create(builder_t *builder)
 {
 	builder->value = NULL;
+	builder->key = NULL;
 	builder->map_type = NULL;
 	builder->value_stack = NULL;
 }
@@ -74,6 +75,7 @@ void builder_destroy(builder_t *builder)
 	Py_XDECREF(builder->value_stack);
 	Py_XDECREF(builder->map_type);
 	Py_XDECREF(builder->value);
+	Py_XDECREF(builder->key);
 }
 
 /**

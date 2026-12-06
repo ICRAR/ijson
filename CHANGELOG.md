@@ -50,6 +50,11 @@
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.
+* The `yajl2_c` backend no longer leaks a map key on every `kvitems()` call
+  over a document whose member values are objects, or on an `items()` call
+  abandoned before the object being built is complete. The builder held the
+  last key it was given and never released it when destroyed, so the key
+  stayed alive for the life of the process.
 
 ## [3.6.0]
 
