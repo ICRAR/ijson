@@ -68,26 +68,29 @@ def parse_basecoro(target):
       ('', 'end_map', None)
 
     '''
-    path = []
+    # Each level keeps the full prefix of the level above it with its own name
+    # appended, so an event's prefix is the top of the stack rather than a join
+    # of every name in it, which grew with the nesting depth on every event.
+    path = ['']
     while True:
         event, value = yield
         if event == 'map_key':
-            prefix = '.'.join(path[:-1])
-            path[-1] = value
+            prefix = path[-2]
+            path[-1] = (prefix + '.' + value) if len(path) > 2 else (prefix + value)
         elif event == 'start_map':
-            prefix = '.'.join(path)
+            prefix = path[-1]
             path.append(None)
         elif event == 'end_map':
             path.pop()
-            prefix = '.'.join(path)
+            prefix = path[-1]
         elif event == 'start_array':
-            prefix = '.'.join(path)
-            path.append('item')
+            prefix = path[-1]
+            path.append((prefix + '.item') if len(path) > 1 else 'item')
         elif event == 'end_array':
             path.pop()
-            prefix = '.'.join(path)
+            prefix = path[-1]
         else: # any scalar value
-            prefix = '.'.join(path)
+            prefix = path[-1]
         target.send((prefix, event, value))
 
 

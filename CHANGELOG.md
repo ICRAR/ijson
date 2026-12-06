@@ -60,6 +60,14 @@
   abandoned before the object being built is complete. The builder held the
   last key it was given and never released it when destroyed, so the key
   stayed alive for the life of the process.
+* `parse()`, `items()` and `kvitems()` no longer rebuild an event's prefix by
+  joining the whole path on every event, which made the cost of each event grow
+  with the document's nesting depth. Each level now keeps the prefix it was
+  given with its own name appended, like the `yajl2_c` coroutine already does.
+  This covers the `python`, `yajl`, `yajl2` and `yajl2_cffi` backends, which
+  share `ijson.common.parse_basecoro`. A value event arriving before the
+  `map_key` it belongs to now reports a `None` prefix, as it does on the
+  `yajl2_c` backend, instead of raising `TypeError`.
 
 ## [3.6.0]
 
