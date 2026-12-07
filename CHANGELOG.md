@@ -50,6 +50,13 @@
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.
+* Added `ijson.MalformedEventsError`, raised by all backends when `parse()`,
+  `items()` or `kvitems()` are given user-provided events that don't describe
+  a valid JSON document (e.g. an `end_map` with no matching `start_map`,
+  a value in a map without a preceding `map_key`, or an unknown event name).
+  Previously these either leaked `IndexError`/`TypeError`, silently produced
+  wrong prefixes, or crashed the `yajl2_c` backend by reading past its
+  path stack (#189).
 
 ## [3.6.0]
 
