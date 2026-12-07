@@ -50,6 +50,14 @@
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.
+* `parse()`, `items()` and `kvitems()` no longer rebuild an event's prefix by
+  joining the whole path on every event, which made the cost of each event grow
+  with the document's nesting depth. Each level now keeps the prefix it was
+  given with its own name appended, like the `yajl2_c` coroutine already does.
+  This covers the `python`, `yajl`, `yajl2` and `yajl2_cffi` backends, which
+  share `ijson.common.parse_basecoro`. A value event arriving before the
+  `map_key` it belongs to now reports a `None` prefix, as it does on the
+  `yajl2_c` backend, instead of raising `TypeError`.
 
 ## [3.6.0]
 
