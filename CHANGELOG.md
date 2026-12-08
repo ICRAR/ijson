@@ -2,6 +2,11 @@
 
 ## Development
 
+* The `yajl2_c` backend now gives an array under a top-level `""` key
+  the prefix `.item`, like the other backends, instead of `item`.
+  It used to report that array's contents as if they were
+  the items of a top-level array, so `items(f, "item")` returned them
+  and `items(f, ".item")` returned nothing.
 * Fixed handling of integers longer than `sys.get_int_max_str_digits()`:
   the `yajl2_c` backend no longer crashes on them, and all backends
   now raise the `ValueError` produced by `int()` (#188).
