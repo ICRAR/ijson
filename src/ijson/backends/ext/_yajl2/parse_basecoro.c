@@ -82,10 +82,12 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
 	// If entering a map/array, append name to path
 	if (event == enames.start_array_ename) {
 
-		// to_append = '.item' if path_stack[-1] else 'item'
+		// to_append = '.item' if len(path_stack) > 1 else 'item'
 		// path_stack.append(path_stack[-1] + to_append)
+		// Check the depth rather than the prefix itself: the prefix is also
+		// empty under a top-level "" key, where it must become ".item"
 		PyObject *last_path = PyList_GET_ITEM(gen->path, npaths - 1);
-		if (PyUnicode_GET_LENGTH(last_path) > 0) {
+		if (npaths > 1) {
 			PyObject *new_path = PyUnicode_Concat(last_path, dotitem);
 			N_N(new_path);
 			N_M1(PyList_Append(gen->path, new_path));
