@@ -105,7 +105,7 @@ def test_kvitems_int_exceeding_max_str_digits(adaptor):
 
 
 def test_kvitems_under_empty_top_level_key(adaptor):
-    """yajl2_c used to treat an array under a top-level "" key like a top-level array"""
+    """Test kvitems matching with a top-level empty key"""
     json = b'{"": [{"a": 1}, {"b": 2}]}'
     assert [('a', 1), ('b', 2)] == adaptor.kvitems(json, '.item')
     assert [] == adaptor.kvitems(json, 'item')
