@@ -17,6 +17,11 @@ except ImportError:  # Py<3.10
             return default
 
 
+# read() returns b"" only at end of file, so an empty chunk coming out of the
+# iterable has to be told apart from the iterable being exhausted
+_EXHAUSTED = object()
+
+
 def _to_bytes(chunk, warned: bool):
     if isinstance(chunk, bytes):
         return chunk, warned
@@ -38,8 +43,13 @@ class IterReader:
     def read(self, n: int) -> bytes:
         if n == 0:
             return b""
-        chunk, self._warned = _to_bytes(next(self._iter, b""), self._warned)
-        return chunk
+        while True:
+            chunk = next(self._iter, _EXHAUSTED)
+            if chunk is _EXHAUSTED:
+                return b""
+            chunk, self._warned = _to_bytes(chunk, self._warned)
+            if chunk:
+                return chunk
 
 
 class AiterReader:
@@ -52,8 +62,13 @@ class AiterReader:
     async def read(self, n: int) -> bytes:
         if n == 0:
             return b""
-        chunk, self._warned = _to_bytes(await anext(self._aiter, b""), self._warned)
-        return chunk
+        while True:
+            chunk = await anext(self._aiter, _EXHAUSTED)
+            if chunk is _EXHAUSTED:
+                return b""
+            chunk, self._warned = _to_bytes(chunk, self._warned)
+            if chunk:
+                return chunk
 
 
 def from_iter(byte_iter):
