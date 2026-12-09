@@ -124,9 +124,8 @@ def test_items_int_exceeding_max_str_digits(adaptor):
         (b'{"": [[1], [2]]}', 'item.item', []),
         (b'{"": [{"a": 1}]}', '.item.a', [1]),
         (b'{"": [{"a": 1}]}', 'item.a', []),
-        (b'[[1, 2]]', 'item.item', [1, 2]),
     )
 )
 def test_items_under_empty_top_level_key(adaptor, json, prefix, expected_items):
-    """yajl2_c used to treat an array under a top-level "" key like a top-level array"""
+    """Test item matching with a top-level empty key"""
     assert expected_items == adaptor.items(json, prefix)

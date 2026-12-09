@@ -84,8 +84,6 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
 
 		// to_append = '.item' if len(path_stack) > 1 else 'item'
 		// path_stack.append(path_stack[-1] + to_append)
-		// Check the depth rather than the prefix itself: the prefix is also
-		// empty under a top-level "" key, where it must become ".item"
 		PyObject *last_path = PyList_GET_ITEM(gen->path, npaths - 1);
 		if (npaths > 1) {
 			PyObject *new_path = PyUnicode_Concat(last_path, dotitem);

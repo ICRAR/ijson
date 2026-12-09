@@ -55,8 +55,7 @@ def test_parse_int_exceeding_max_str_digits(adaptor):
 
 
 def test_parse_array_under_empty_top_level_key(adaptor):
-    """An array under a top-level "" key has prefix '.item', not 'item'
-    -- yajl2_c used to give it the prefix of a top-level array"""
+    """An array under a top-level "" key has prefix '.item', not 'item'"""
     json = b'{"": [1, [2], {"": [3]}]}'
     expected_parse_events = [
         ('', 'start_map', None),
