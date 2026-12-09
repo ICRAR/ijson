@@ -52,6 +52,9 @@
 * The `yajl2_c` backend's `kvitems()` no longer crashes when given events
   where a member has no value (e.g., `parse()` events with a path filtered out),
   and yields `None` as that member's value like the `python` backend.
+* The python-level `kvitems()` (used by the `python`, `yajl2` and `yajl2_cffi`
+  backends) no longer raises `IndexError` when the last member of an object
+  has no value events, and yields `None` for it like the `yajl2_c` backend.
 * The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
   on Apple ARM64, where the variadic `yajl_config` call needs its fixed
   argument types declared explicitly.

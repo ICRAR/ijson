@@ -187,6 +187,8 @@ def kvitems_basecoro(target, prefix, map_type=None):
             path, event, value = (yield)
             if event == 'start_map':
                 object_depth += 1
+            elif event == 'end_map':
+                object_depth -= 1
             while (
                 (event != 'map_key' or object_depth != 0) and
                 (event != 'end_map' or object_depth != -1)):
