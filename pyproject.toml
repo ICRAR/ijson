@@ -53,7 +53,7 @@ env_list = [
 description = "Run unit tests with {base_python}"
 labels = ["test"]
 # YAJL_DLL can be used to manually point to a yajl installation
-passenv = ["YAJL_DLL"]
+passenv = ["YAJL_DLL", "IJSON_TESTS_EXPECTED_BACKENDS"]
 commands = [["pytest", "-v"]]
 deps = ["-r test-requirements.txt"]
 
@@ -90,6 +90,7 @@ test-command = "pytest -vv {project}/tests"
 
 [tool.cibuildwheel.macos.environment]
 IJSON_EMBED_YAJL = "1"
+IJSON_TESTS_EXPECTED_BACKENDS = "yajl2_c yajl2 python"
 
 [tool.cibuildwheel.windows.environment]
 IJSON_EMBED_YAJL = "1"

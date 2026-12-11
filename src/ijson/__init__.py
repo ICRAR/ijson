@@ -22,7 +22,7 @@ from .version import __version__
 
 ALL_BACKENDS = ('yajl2_c', 'yajl2_cffi', 'yajl2', 'yajl', 'python')
 """
-All supported backends, in descending order or speed. Not all might be available at
+All supported backends, in descending order of speed. Not all might be available at
 runtime.
 """
 

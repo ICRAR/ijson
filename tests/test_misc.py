@@ -16,6 +16,12 @@ from tests.test_base import JSON, JSON_EVENTS, JSON_PARSE_EVENTS, JSON_OBJECT,\
     JSON_KVITEMS
 
 
+def _get_yajl2_c_backend_or_skip():
+    try:
+        return ijson.get_backend("yajl2_c")
+    except ImportError:
+        pytest.skip("yajl2_c is not built")
+
 class TestMisc:
     """Miscellaneous unit tests"""
 
@@ -37,10 +43,7 @@ class TestMisc:
         (2**64, OverflowError, "too large"),
     ])
     def test_yajl2_c_invalid_readinto_length(self, length, exc, match):
-        try:
-            backend = ijson.get_backend("yajl2_c")
-        except ImportError:
-            pytest.skip("yajl2_c is not built")
+        backend = _get_yajl2_c_backend_or_skip()
 
         class BadReadinto:
             def read(self, n):
@@ -54,10 +57,7 @@ class TestMisc:
 
     def test_yajl2_c_readinto_length_checked_against_original_size(self):
         """Check that readinto() cannot make the ijson-controlled buffer grow."""
-        try:
-            backend = ijson.get_backend("yajl2_c")
-        except ImportError:
-            pytest.skip("yajl2_c is not built")
+        backend = _get_yajl2_c_backend_or_skip()
 
         class GrowingReadinto:
             def read(self, n):
@@ -73,6 +73,24 @@ class TestMisc:
             match = "memoryview assignment: lvalue and rvalue have different structures"
         with pytest.raises(ValueError, match=match):
             list(backend.basic_parse(GrowingReadinto(), buf_size=16))
+
+    def test_yajl2_c_readinto_releasing_memoryview(self):
+        """Check that parsing is resilient against readinto() releasing the memoryview."""
+        backend = _get_yajl2_c_backend_or_skip()
+
+        class ReleasingReadinto:
+            n_calls = 0
+            def read(self, n):
+                return b''
+            def readinto(self, buf):
+                if self.n_calls == 0:
+                    buf[:2] = b'[]'
+                    buf.release()
+                    self.n_calls += 1
+                    return 2
+                return 0
+
+        assert [("start_array", None), ("end_array", None)] == list(backend.basic_parse(ReleasingReadinto(), buf_size=16))
 
 
 class TestObjectBuilder:

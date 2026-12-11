@@ -102,3 +102,10 @@ def test_kvitems_int_exceeding_max_str_digits(adaptor):
     json = b'{"a": %s}' % (b'1' * (sys.get_int_max_str_digits() + 1))
     with pytest.raises(ValueError, match="integer string conversion"):
         adaptor.kvitems(json, '')
+
+
+def test_kvitems_under_empty_top_level_key(adaptor):
+    """Test kvitems matching with a top-level empty key"""
+    json = b'{"": [{"a": 1}, {"b": 2}]}'
+    assert [('a', 1), ('b', 2)] == adaptor.kvitems(json, '.item')
+    assert [] == adaptor.kvitems(json, 'item')

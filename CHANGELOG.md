@@ -2,6 +2,11 @@
 
 ## Development
 
+* The `yajl2_c` backend now gives an array under a top-level `""` key
+  the prefix `.item`, like the other backends, instead of `item`.
+  It used to report that array's contents as if they were
+  the items of a top-level array, so `items(f, "item")` returned them
+  and `items(f, ".item")` returned nothing.
 * The async iterators (`basic_parse_async`, `parse_async`, `items_async`
   and `kvitems_async`) now produce the events and items parsed before an error
   and raise it afterwards, as the synchronous ones already do.
@@ -22,6 +27,16 @@
 * The `python` backend now rejects numbers with a leading `+` sign
   (e.g., `+1`) or with a fraction dot not surrounded by digits
   (e.g., `-.5`, `1.e5`), as the `yajl` backends already do.
+* The `python` backend now rejects numbers written with non-ASCII digits
+  (e.g., `１` or `٣`), as the `yajl` backends already do.
+  It used to accept them because `int()` and `float()` take any Unicode decimal digit.
+* The `python` backend now raises `ijson.JSONError` for strings with invalid
+  escapes (e.g., `"\q"`, `"\u12"`) or raw control characters,
+  as the `yajl` backends already do, instead of `json.JSONDecodeError`.
+* The `python` backend now raises a `JSONError`
+  when the input ends with a truncated multi-byte UTF-8 sequence
+  after a complete value (e.g., `b'[1]\xc3'`),
+  as the `yajl2_c` backend already does.
 * The `yajl2_c` backend now releases the result returned by the user-provided `read()` method
   even when it is not a bytes-like object.
 * The `python` backend correctly closes its internal generators
@@ -41,6 +56,14 @@
 * The `yajl2_c` backend's `kvitems()` no longer crashes when given events
   where a member has no value (e.g., `parse()` events with a path filtered out),
   and yields `None` as that member's value like the `python` backend.
+* The `yajl2` ctypes backend now honors `allow_comments` and `multiple_values`
+  on Apple ARM64, where the variadic `yajl_config` call needs its fixed
+  argument types declared explicitly.
+* The `yajl2_c` backend no longer leaks a map key on every `kvitems()` call
+  over a document whose member values are objects, or on an `items()` call
+  abandoned before the object being built is complete. The builder held the
+  last key it was given and never released it when destroyed, so the key
+  stayed alive for the life of the process.
 
 ## [3.6.0]
 

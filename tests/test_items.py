@@ -113,3 +113,19 @@ def test_items_int_exceeding_max_str_digits(adaptor):
     json = b'[%s]' % (b'1' * (sys.get_int_max_str_digits() + 1))
     with pytest.raises(ValueError, match="integer string conversion"):
         adaptor.items(json, 'item')
+
+
+@pytest.mark.parametrize(
+    "json, prefix, expected_items",
+    (
+        (b'{"": [1, 2]}', '.item', [1, 2]),
+        (b'{"": [1, 2]}', 'item', []),
+        (b'{"": [[1], [2]]}', '.item.item', [1, 2]),
+        (b'{"": [[1], [2]]}', 'item.item', []),
+        (b'{"": [{"a": 1}]}', '.item.a', [1]),
+        (b'{"": [{"a": 1}]}', 'item.a', []),
+    )
+)
+def test_items_under_empty_top_level_key(adaptor, json, prefix, expected_items):
+    """Test item matching with a top-level empty key"""
+    assert expected_items == adaptor.items(json, prefix)

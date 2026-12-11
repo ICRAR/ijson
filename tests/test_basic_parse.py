@@ -150,6 +150,29 @@ def test_leading_plus_sign(adaptor, json):
     _raises_json_error(adaptor, json)
 
 
+@pytest.mark.parametrize("json", (
+    '[\N{FULLWIDTH DIGIT ONE}]',
+    '\N{ARABIC-INDIC DIGIT THREE}',
+    '[1,\N{DEVANAGARI DIGIT SEVEN}]',
+    '\N{SEGMENTED DIGIT ONE}\N{SEGMENTED DIGIT TWO}',
+    '{"a": \N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}}',
+))
+def test_non_ascii_digits(adaptor, json):
+    """only ASCII digits form JSON numbers"""
+    _raises_json_error(adaptor, json.encode('utf-8'))
+
+
+def test_non_ascii_digits_in_strings(adaptor):
+    """non-ASCII digits are still fine inside strings"""
+    json = '{"a": "\N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}"}'.encode('utf-8')
+    assert [
+        ('start_map', None),
+        ('map_key', 'a'),
+        ('string', '\N{MATHEMATICAL DOUBLE-STRUCK DIGIT ONE}'),
+        ('end_map', None),
+    ] == adaptor.basic_parse(json)
+
+
 @pytest.mark.parametrize("separator", ('\x1c', '\x1f', '\x85', '\xa0', '\N{LINE SEPARATOR}', '\N{IDEOGRAPHIC SPACE}'))
 def test_non_json_whitespace(adaptor, separator):
     """characters outside JSON's whitespace can't separate tokens"""
@@ -167,6 +190,16 @@ def test_incomplete_tokens(adaptor):
         return
     for json in INCOMPLETE_JSON_TOKENS:
         _raises_incomplete_json_error(adaptor, json)
+
+
+def test_truncated_utf8_after_value(adaptor):
+    """Check that a truncated multi-byte UTF8 sequence at the end of the input
+    is invalid after a valid JSON value.
+    """
+    if not adaptor.backend.capabilities.incomplete_json_tokens_detection:
+        return
+    for json in (b'1\xc3', b'[1]\xe2\x82'):
+        _raises_json_error(adaptor, json)
 
 
 def test_invalid(adaptor):

@@ -52,3 +52,26 @@ def test_parse_int_exceeding_max_str_digits(adaptor):
     json = b'[%s]' % (b'1' * (sys.get_int_max_str_digits() + 1))
     with pytest.raises(ValueError, match="integer string conversion"):
         adaptor.parse(json)
+
+
+def test_parse_array_under_empty_top_level_key(adaptor):
+    """An array under a top-level "" key has prefix '.item', not 'item'"""
+    json = b'{"": [1, [2], {"": [3]}]}'
+    expected_parse_events = [
+        ('', 'start_map', None),
+        ('', 'map_key', ''),
+        ('', 'start_array', None),
+        ('.item', 'number', 1),
+        ('.item', 'start_array', None),
+        ('.item.item', 'number', 2),
+        ('.item', 'end_array', None),
+        ('.item', 'start_map', None),
+        ('.item', 'map_key', ''),
+        ('.item.', 'start_array', None),
+        ('.item..item', 'number', 3),
+        ('.item.', 'end_array', None),
+        ('.item', 'end_map', None),
+        ('', 'end_array', None),
+        ('', 'end_map', None),
+    ]
+    assert expected_parse_events == adaptor.parse(json)
