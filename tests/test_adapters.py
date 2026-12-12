@@ -67,3 +67,32 @@ def test_from_iter_accepts_async_string_chunks_and_warns():
         assert await file_obj.read(1) == b""
 
     asyncio.run(main())
+
+
+@pytest.mark.parametrize("during_probe", [False, True], ids=["read", "probe"])
+def test_items_async_can_resume_after_cancelled_read(backend, during_probe):
+    async def main():
+        waiting = asyncio.Event()
+
+        class Reader(asyncio.StreamReader):
+            async def read(self, n=-1):
+                if during_probe and n == 0 and not waiting.is_set():
+                    waiting.set()
+                    await asyncio.Future()
+                elif not during_probe and n > 0:
+                    waiting.set()
+                return await super().read(n)
+
+        reader = Reader()
+        items = backend.items_async(reader, "item")
+        task = asyncio.ensure_future(items.__anext__())
+        await asyncio.wait_for(waiting.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        reader.feed_data(b"[1, 2]")
+        reader.feed_eof()
+        assert [item async for item in items] == [1, 2]
+
+    asyncio.run(main())
