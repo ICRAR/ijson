@@ -68,6 +68,11 @@
   share `ijson.common.parse_basecoro`. A value event arriving before the
   `map_key` it belongs to now reports a `None` prefix, as it does on the
   `yajl2_c` backend, instead of raising `TypeError`.
+* The `yajl2_c` backend now releases the object returned by the user-provided
+  async `read()` method when it is not a bytes-like object, or not awaitable at
+  all, like the synchronous reader already does. It also releases the code object
+  it looks up on each read to tell a generator-based coroutine from a normal
+  awaitable.
 
 ## [3.6.0]
 

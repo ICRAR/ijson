@@ -148,3 +148,21 @@ def test_reader_returning_objects_that_dont_expose_memory(backend, n):
             _exhaust(backend.basic_parse_gen(BadReader()))
 
     _repeat(n, use_bad_reader)
+
+
+@pytest.mark.parametrize("n", (100000,))
+def test_async_reader_returning_objects_that_dont_expose_memory(backend, n):
+    """Checks for no memleaks when an async read() returns not bytes-like objects."""
+
+    class BadAsyncReader(_BadReader):
+        async def read(self, n):
+            return self._read(n)
+
+    def use_bad_reader(loop):
+        async def run():
+            with pytest.raises(Exception):
+                await _async_exhaust(backend.basic_parse_async(BadAsyncReader()))
+        loop.run_until_complete(run())
+
+    with contextlib.closing(asyncio.new_event_loop()) as loop:
+        _repeat(n, use_bad_reader, loop)

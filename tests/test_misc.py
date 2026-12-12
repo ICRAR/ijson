@@ -92,6 +92,21 @@ class TestMisc:
 
         assert [("start_array", None), ("end_array", None)] == list(backend.basic_parse(ReleasingReadinto(), buf_size=16))
 
+    @pytest.mark.skipif(sys.implementation.name != "cpython",
+                        reason="deterministic refcounting is CPython-only")
+    def test_yajl2_c_async_types_coroutine_read_doesnt_leak_its_code(self):
+        """Check that reading from a types.coroutine read() releases its gi_code.
+
+        The code object is looked up on each read to tell a generator-based
+        coroutine from a normal awaitable."""
+        backend = _get_yajl2_c_backend_or_skip()
+        from .support.async_types_coroutines import AsyncReaderTypesCoroutine, get_all
+
+        code = AsyncReaderTypesCoroutine.read.__code__
+        refcount = sys.getrefcount(code)
+        assert JSON_EVENTS == get_all(backend.basic_parse_async, JSON, buf_size=16)
+        assert refcount == sys.getrefcount(code)
+
 
 class TestObjectBuilder:
     """Unit tests for the pure-python ObjectBuilder class"""
