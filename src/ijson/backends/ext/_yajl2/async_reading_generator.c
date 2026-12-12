@@ -117,6 +117,8 @@ static PyObject* value_from_stopiteration()
 	return return_value;
 }
 
+static PyObject *async_reading_generator_advance(async_reading_generator *gen, PyObject *value);
+
 static PyObject *async_reading_generator_next(PyObject *self)
 {
 	async_reading_generator *gen = (async_reading_generator *)self;
@@ -143,7 +145,6 @@ static PyObject *async_reading_generator_next(PyObject *self)
 			Py_DECREF(get_read_coro);
 			Py_DECREF(get_read_func);
 			Py_DECREF(utils35);
-			Py_CLEAR(gen->file);
 		}
 		else {
 			PyObject *read_coro;
@@ -162,12 +163,18 @@ static PyObject *async_reading_generator_next(PyObject *self)
 		}
 	}
 
-	// Propagate values/errors that are not StopIteration
 	PyObject *value = Py_TYPE(gen->awaitable)->tp_iternext(gen->awaitable);
+	return async_reading_generator_advance(gen, value);
+}
+
+static PyObject *async_reading_generator_advance(async_reading_generator *gen, PyObject *value)
+{
+	// Propagate values/errors that are not StopIteration
 	if (value) {
 		return value;
 	}
 	else if (!PyErr_ExceptionMatches(PyExc_StopIteration)) {
+		Py_CLEAR(gen->awaitable);
 		return NULL;
 	}
 	Py_CLEAR(gen->awaitable);
@@ -175,7 +182,8 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	// We await on two things: getting the correct read function (only once),
 	// and reading from it (many times, self->read_func is set)
 	if (gen->read_func == NULL) {
-		gen->read_func = value_from_stopiteration();
+		N_N(gen->read_func = value_from_stopiteration());
+		Py_CLEAR(gen->file);
 		Py_RETURN_NONE;
 	}
 
@@ -201,6 +209,55 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	Py_RETURN_NONE;
 }
 
+static PyObject *async_reading_generator_throw(async_reading_generator *gen, PyObject *args)
+{
+	// Forward exceptions into a suspended read so its cleanup runs before a
+	// subsequent __anext__ can start another read.
+	if (gen->awaitable) {
+		PyObject *throw = PyObject_GetAttrString(gen->awaitable, "throw");
+		if (throw) {
+			PyObject *value = PyObject_CallObject(throw, args);
+			Py_DECREF(throw);
+			return async_reading_generator_advance(gen, value);
+		}
+		if (!PyErr_ExceptionMatches(PyExc_AttributeError)) {
+			return NULL;
+		}
+		PyErr_Clear();
+		// An iterator without throw cannot receive the exception. Keep the
+		// pending read for the next pull instead of starting a second read.
+	}
+
+	PyObject *type, *value = Py_None, *traceback = Py_None;
+	N_Z(PyArg_UnpackTuple(args, "throw", 1, 3, &type, &value, &traceback));
+	if (traceback != Py_None && !PyTraceBack_Check(traceback)) {
+		PyErr_SetString(PyExc_TypeError, "throw() third argument must be a traceback");
+		return NULL;
+	}
+	if (PyExceptionInstance_Check(type) && value == Py_None) {
+		value = type;
+		type = (PyObject *)Py_TYPE(value);
+	}
+	if (!PyExceptionClass_Check(type)) {
+		PyErr_SetString(PyExc_TypeError, "exceptions must derive from BaseException");
+		return NULL;
+	}
+
+	Py_INCREF(type);
+	Py_INCREF(value);
+	if (traceback == Py_None) {
+		traceback = NULL;
+	}
+	Py_XINCREF(traceback);
+	PyErr_Restore(type, value, traceback);
+	return NULL;
+}
+
+static PyMethodDef async_reading_generator_functions[] = {
+	{"throw", (PyCFunction)async_reading_generator_throw, METH_VARARGS, NULL},
+	{NULL, NULL, 0, NULL}
+};
+
 static PyAsyncMethods async_reading_generator_methods = {
 	.am_await = ijson_return_self,
 };
@@ -214,6 +271,7 @@ PyTypeObject AsyncReadingGeneratorType = {
 	.tp_dealloc = (destructor)async_reading_generator_dealloc,
 	.tp_flags = Py_TPFLAGS_DEFAULT,
 	.tp_as_async = &async_reading_generator_methods,
+	.tp_methods = async_reading_generator_functions,
 	.tp_iter = ijson_return_self,
 	.tp_iternext = async_reading_generator_next,
 };
