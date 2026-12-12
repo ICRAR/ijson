@@ -224,7 +224,8 @@ static PyObject *async_reading_generator_throw(async_reading_generator *gen, PyO
 			return NULL;
 		}
 		PyErr_Clear();
-		Py_CLEAR(gen->awaitable);
+		// An iterator without throw cannot receive the exception. Keep the
+		// pending read for the next pull instead of starting a second read.
 	}
 
 	PyObject *type, *value = Py_None, *traceback = Py_None;
