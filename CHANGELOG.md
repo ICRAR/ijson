@@ -78,6 +78,11 @@
   means end of file, but an empty chunk doesn't mean the iterable is
   exhausted, so documents split with one in them were silently truncated
   or reported as incomplete.
+* The `yajl2` ctypes backend no longer truncates the length of a string,
+  map key or number token of 2^32 bytes or more. It declared the length
+  yajl hands those callbacks as an `unsigned int`, which is yajl 1's type;
+  yajl 2 uses `size_t`, so on 64-bit platforms only the low 32 bits were
+  read and the token was silently reported as a shorter prefix of itself.
 
 ## [3.6.0]
 

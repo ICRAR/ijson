@@ -3,7 +3,7 @@ Common ctypes routines for yajl library handling
 '''
 
 from ctypes import Structure, c_uint, c_char, c_ubyte, c_int, c_long, c_longlong, c_double,\
-                   c_void_p, c_char_p, CFUNCTYPE, POINTER, string_at, cast
+                   c_size_t, c_void_p, c_char_p, CFUNCTYPE, POINTER, string_at, cast
 
 from ijson import common, backends
 
@@ -13,11 +13,16 @@ C_INT = CFUNCTYPE(c_int, c_void_p, c_int)
 C_LONG = CFUNCTYPE(c_int, c_void_p, c_long)
 C_LONGLONG = CFUNCTYPE(c_int, c_void_p, c_longlong)
 C_DOUBLE = CFUNCTYPE(c_int, c_void_p, c_double)
+# yajl 1 gives the string-like callbacks their length as an unsigned int,
+# yajl 2 as a size_t, which is wider on 64-bit platforms
 C_STR = CFUNCTYPE(c_int, c_void_p, POINTER(c_ubyte), c_uint)
-_all_cfunct_types = (C_EMPTY, C_INT, C_LONG, C_LONGLONG, C_DOUBLE, C_STR)
+C_STR_SIZE_T = CFUNCTYPE(c_int, c_void_p, POINTER(c_ubyte), c_size_t)
+_all_cfunct_types = (C_EMPTY, C_INT, C_LONG, C_LONGLONG, C_DOUBLE, C_STR,
+                     C_STR_SIZE_T)
 
 
 def _get_callback_data(yajl_version):
+    c_str = C_STR if yajl_version == 1 else C_STR_SIZE_T
     return  [
         # Mapping of JSON parser events to callback C types and value converters.
         # Used to define the Callbacks structure and actual callback functions
@@ -26,10 +31,10 @@ def _get_callback_data(yajl_version):
         ('boolean', 'boolean', C_INT, lambda v: bool(v)),
         ('integer', 'number', C_LONG if yajl_version == 1 else C_LONGLONG, lambda v: int(v)),
         ('double', 'number', C_DOUBLE, lambda v: v),
-        ('number', 'number', C_STR, lambda v, l: common.integer_or_decimal(string_at(v, l).decode("utf-8"))),
-        ('string', 'string', C_STR, lambda v, l: string_at(v, l).decode('utf-8')),
+        ('number', 'number', c_str, lambda v, l: common.integer_or_decimal(string_at(v, l).decode("utf-8"))),
+        ('string', 'string', c_str, lambda v, l: string_at(v, l).decode('utf-8')),
         ('start_map', 'start_map', C_EMPTY, lambda: None),
-        ('map_key', 'map_key', C_STR, lambda v, l: string_at(v, l).decode('utf-8')),
+        ('map_key', 'map_key', c_str, lambda v, l: string_at(v, l).decode('utf-8')),
         ('end_map', 'end_map', C_EMPTY, lambda: None),
         ('start_array', 'start_array', C_EMPTY, lambda: None),
         ('end_array', 'end_array', C_EMPTY, lambda: None),
