@@ -38,7 +38,8 @@
 * The `python` backend correctly closes its internal generators
   when the result  of `read()` method fails to be decoded as a utf8 byte sequence.
 * The `yajl2_c` backend now releases the result returned by the user-provided async `read()` method
-  when parsing that buffer fails.
+  when parsing that buffer fails, when it is not a bytes-like object,
+  or when it is not awaitable at all.
 * The `yajl2_c` backend correctly propagates exceptions raised by `items()`
   and `kvitems()`. It used to keep parsing with the error pending, which
   later surfaced as an unrelated `SystemError` or crashed the interpreter.
@@ -68,11 +69,8 @@
   share `ijson.common.parse_basecoro`. A value event arriving before the
   `map_key` it belongs to now reports a `None` prefix, as it does on the
   `yajl2_c` backend, instead of raising `TypeError`.
-* The `yajl2_c` backend now releases the object returned by the user-provided
-  async `read()` method when it is not a bytes-like object, or not awaitable at
-  all, like the synchronous reader already does. It also releases the code object
-  it looks up on each read to tell a generator-based coroutine from a normal
-  awaitable.
+* The `yajl2_c` backend now releases the code object it looks up on each
+  asynchronous read to tell a generator-based coroutine from a normal awaitable.
 
 ## [3.6.0]
 
