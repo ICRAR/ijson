@@ -1,5 +1,6 @@
 """Tests for the ijson.basic_parse method"""
 
+import contextlib
 import itertools
 import sys
 import threading
@@ -56,6 +57,17 @@ def test_surrogate_pairs(adaptor):
     event = adaptor.basic_parse(SURROGATE_PAIRS_JSON)[0]
     parsed_string = event[1]
     assert '💩' == parsed_string
+
+
+@pytest.mark.parametrize("json", (br'["\udfff"]', br'{"\udc00": 1}', br'["a\udc80b"]'))
+def test_unpaired_surrogate_escape(adaptor, json):
+    """An unpaired surrogate escape doesn't encode a character. yajl hands it
+    over as the utf-8 encoding of the surrogate, which python can't decode, so
+    the yajl backends reject the document; whatever a backend does, a failure
+    has to be a JSONError rather than a UnicodeDecodeError.
+    """
+    with contextlib.suppress(common.JSONError):
+        adaptor.basic_parse(json)
 
 
 def test_embedded_nul(adaptor):
