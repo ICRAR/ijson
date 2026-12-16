@@ -2,6 +2,13 @@
 
 ## Development
 
+* All parsing functions accept an opt-in ``max_depth`` budget
+  (default ``None``, no limit) that raises ``ijson.JSONError``
+  when arrays and objects nest deeper than the budget.
+  The root container counts as depth 1.
+  Enforcement lives in the backend independent layer,
+  so every backend accepts and rejects the same documents.
+
 * The `yajl2_c` backend now gives an array under a top-level `""` key
   the prefix `.item`, like the other backends, instead of `item`.
   It used to report that array's contents as if they were
