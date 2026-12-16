@@ -2,6 +2,8 @@
 
 ## Development
 
+* Fixed an `Event loop is closed` error when running async benchmarks
+  with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key
   the prefix `.item`, like the other backends, instead of `item`.
   It used to report that array's contents as if they were

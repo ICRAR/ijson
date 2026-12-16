@@ -175,14 +175,13 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
             method_kwargs['buf_size'] = args.bufsize
 
         # Prepare function that will run the benchmark
+        benchmark_ctx = contextlib.nullcontext()
         if args.run_async:
             import asyncio
             loop = asyncio.new_event_loop()
+            benchmark_ctx = contextlib.closing(loop)
             def run(reader):
-                try:
-                    loop.run_until_complete(_run_async(method, reader, *method_args, **method_kwargs))
-                finally:
-                    loop.close()
+                loop.run_until_complete(_run_async(method, reader, *method_args, **method_kwargs))
         elif args.run_coro:
             def run(reader):
                 from ijson.utils import sendable_list
@@ -200,11 +199,12 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
         # Go, go, go!
         durations = []
         now = time.perf_counter
-        for iteration in range(args.iterations):
-            with contextlib.closing(get_reader()) as reader:
-                start = now()
-                run(reader)
-                durations.append(now() - start)
+        with benchmark_ctx:
+            for iteration in range(args.iterations):
+                with contextlib.closing(get_reader()) as reader:
+                    start = now()
+                    run(reader)
+                    durations.append(now() - start)
         megabytes = size / 1024. / 1024.
         results = (
             (megabytes, args.method, bname, backend_name) +
