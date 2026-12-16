@@ -109,7 +109,7 @@ class TestMisc:
         assert refcount == sys.getrefcount(code)
 
     @pytest.mark.skipif(ctypes.sizeof(ctypes.c_size_t) == ctypes.sizeof(ctypes.c_uint),
-                        reason="size_t and unsigned int are the same width here")
+                        reason="size_t and unsigned int are the same width on this platform")
     @pytest.mark.parametrize("field", ["number", "string", "map_key"])
     def test_yajl2_ctypes_string_callback_length_is_a_size_t(self, field):
         """Check that a length not fitting in 32 bits reaches the callback intact."""
@@ -122,9 +122,7 @@ class TestMisc:
         lengths = []
         callback = functype(lambda _ctx, _data, length: lengths.append(length) or 1)
         # yajl 2 declares stringLen/numberLen as size_t
-        yajl2_call = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p,
-                                      ctypes.POINTER(ctypes.c_ubyte), ctypes.c_size_t)
-        ctypes.cast(callback, yajl2_call)(None, None, 2 ** 32 + 3)
+        callback(None, None, 2 ** 32 + 3)
 
         assert lengths == [2 ** 32 + 3]
 
