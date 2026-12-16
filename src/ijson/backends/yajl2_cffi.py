@@ -225,6 +225,9 @@ def basic_parse_basecoro(target, **config):
     # are kept alive until this function is done
     scope = Container()
 
+    max_depth = config.pop('max_depth', None)
+    if max_depth is not None:
+        target = common.depth_limit_basecoro(target, max_depth=max_depth)
     handle = yajl_init(scope, target.send, **config)
     try:
         while True:

@@ -19,7 +19,7 @@ YAJL_MULTIPLE_VALUES = 8
 
 @utils.coroutine
 def basic_parse_basecoro(target, allow_comments=False, multiple_values=False,
-                         use_float=False):
+                         use_float=False, max_depth=None):
     '''
     Iterator yielding unprefixed events.
 
@@ -30,6 +30,8 @@ def basic_parse_basecoro(target, allow_comments=False, multiple_values=False,
     - buf_size: a size of an input buffer
     - multiple_values: allows the parser to parse multiple JSON objects
     '''
+    if max_depth is not None:
+        target = common.depth_limit_basecoro(target, max_depth=max_depth)
     callbacks, _keepalive, pending = _yajl2_ctypes_common.make_callbaks(target.send, use_float, 2)
     handle = yajl.yajl_alloc(byref(callbacks), None, None)
     if allow_comments:

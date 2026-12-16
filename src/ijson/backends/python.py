@@ -303,7 +303,7 @@ def parse_string(symbol):
 
 
 def basic_parse_basecoro(target, multiple_values=False, allow_comments=False,
-                         use_float=False):
+                         use_float=False, max_depth=None):
     '''
     Iterator yielding unprefixed events.
 
@@ -313,6 +313,8 @@ def basic_parse_basecoro(target, multiple_values=False, allow_comments=False,
     '''
     if allow_comments:
         raise ValueError("Comments are not supported by the python backend")
+    if max_depth is not None:
+        target = common.depth_limit_basecoro(target, max_depth=max_depth)
     return utf8_encoder(Lexer(parse_value(target, multiple_values, use_float)))
 
 

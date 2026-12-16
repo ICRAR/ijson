@@ -23,6 +23,58 @@ class IncompleteJSONError(JSONError):
     pass
 
 
+def validate_max_depth(max_depth):
+    '''
+    Validate an opt-in ``max_depth`` budget. ``None`` (the default) means no
+    limit and keeps the historical unbounded behaviour. Otherwise the budget
+    must be a non-negative integer: the root container is depth 1, so
+    ``max_depth=0`` allows only a scalar document and ``max_depth=1`` allows
+    one level of array or object nesting. Invalid values fail closed with
+    ``ValueError`` instead of silently disabling the budget.
+    '''
+    if max_depth is None:
+        return None
+    if isinstance(max_depth, bool) or not isinstance(max_depth, int) or max_depth < 0:
+        raise ValueError(
+            'max_depth must be a non-negative integer or None, got %r' % (max_depth,)
+        )
+    return max_depth
+
+
+@utils.coroutine
+def depth_limit_basecoro(target, max_depth=None):
+    '''
+    Coroutine enforcing a nesting depth budget on parser events.
+
+    Accepts both basic events ``(event, value)`` and parse events
+    ``(prefix, event, value)``, so the same guard can sit in every pipeline
+    and on the event-iterable entry points. The start event that would cross
+    the budget is not forwarded; ``JSONError`` is raised instead, so higher
+    layers (prefix tracking, object building) never see the too-deep level.
+    Living in this backend independent layer is what makes the budget mean
+    the same thing for the pure Python backend and the yajl backends: the
+    same document is accepted or rejected regardless of which backend
+    happens to be installed.
+    '''
+    max_depth = validate_max_depth(max_depth)
+    if max_depth is None:
+        while True:
+            target.send((yield))
+    depth = 0
+    while True:
+        item = yield
+        event = item[-2]
+        if event == 'start_map' or event == 'start_array':
+            depth += 1
+            if depth > max_depth:
+                raise JSONError(
+                    'maximum nesting depth %d exceeded' % (max_depth,)
+                )
+        elif event == 'end_map' or event == 'end_array':
+            depth -= 1
+        target.send(item)
+
+
 @utils.coroutine
 def parse_basecoro(target):
     '''
@@ -234,32 +286,54 @@ def file_source(f, buf_size=64*1024):
             break
 
 
+def _split_max_depth(config):
+    # max_depth is enforced by depth_limit_basecoro in this module, not by
+    # the backend, so it must not leak into the backend's own options.
+    config = dict(config)
+    return validate_max_depth(config.pop('max_depth', None)), config
+
+
+def _depth_guard(max_depth):
+    # No guard in the pipeline at all when unlimited, so the default path
+    # is byte for byte the historical one with zero added overhead.
+    if max_depth is None:
+        return ()
+    return ((depth_limit_basecoro, [], {'max_depth': max_depth}),)
+
+
 def _basic_parse_pipeline(backend, config):
-    return (
+    max_depth, config = _split_max_depth(config)
+    return _depth_guard(max_depth) + (
         (backend['basic_parse_basecoro'], [], config),
     )
 
 
 def _parse_pipeline(backend, config):
+    max_depth, config = _split_max_depth(config)
     return (
         (backend['parse_basecoro'], [], {}),
-        (backend['basic_parse_basecoro'], [], config)
+    ) + _depth_guard(max_depth) + (
+        (backend['basic_parse_basecoro'], [], config),
     )
 
 
 def _items_pipeline(backend, prefix, map_type, config):
+    max_depth, config = _split_max_depth(config)
     return (
         (backend['items_basecoro'], (prefix,), {'map_type': map_type}),
         (backend['parse_basecoro'], [], {}),
-        (backend['basic_parse_basecoro'], [], config)
+    ) + _depth_guard(max_depth) + (
+        (backend['basic_parse_basecoro'], [], config),
     )
 
 
 def _kvitems_pipeline(backend, prefix, map_type, config):
+    max_depth, config = _split_max_depth(config)
     return (
         (backend['kvitems_basecoro'], (prefix,), {'map_type': map_type}),
         (backend['parse_basecoro'], [], {}),
-        (backend['basic_parse_basecoro'], [], config)
+    ) + _depth_guard(max_depth) + (
+        (backend['basic_parse_basecoro'], [], config),
     )
 
 
@@ -396,8 +470,10 @@ def _make_parse(backend):
                 source, buf_size=buf_size, **config
             )
         elif is_iterable(source):
+            max_depth, _ = _split_max_depth(config)
             return utils.coros2gen(source,
-                (backend['parse_basecoro'], (), {})
+                (backend['parse_basecoro'], (), {}),
+                *_depth_guard(max_depth)
             )
         raise ValueError("Unknown source type: %r" % type(source))
     return parse
@@ -415,8 +491,10 @@ def _make_items(backend):
                 source, prefix, map_type=map_type, buf_size=buf_size, **config
             )
         elif is_iterable(source):
+            max_depth, _ = _split_max_depth(config)
             return utils.coros2gen(source,
-                (backend['items_basecoro'], (prefix,), {'map_type': map_type})
+                (backend['items_basecoro'], (prefix,), {'map_type': map_type}),
+                *_depth_guard(max_depth)
             )
         raise ValueError("Unknown source type: %r" % type(source))
     return items
@@ -434,8 +512,10 @@ def _make_kvitems(backend):
                 source, prefix, map_type=map_type, buf_size=buf_size, **config
             )
         elif is_iterable(source):
+            max_depth, _ = _split_max_depth(config)
             return utils.coros2gen(source,
-                (backend['kvitems_basecoro'], (prefix,), {'map_type': map_type})
+                (backend['kvitems_basecoro'], (prefix,), {'map_type': map_type}),
+                *_depth_guard(max_depth)
             )
         raise ValueError("Unknown source type: %r" % type(source))
     return kvitems
@@ -446,30 +526,33 @@ Don't use the ijson.common.* functions; instead go directly with the ijson.* one
 See the documentation for more information.
 '''
 
-def parse(events):
+def parse(events, max_depth=None):
     """Like ijson.parse, but takes events generated via ijson.basic_parse instead
     of a file"""
     warnings.warn(_common_functions_warn, DeprecationWarning)
     return utils.coros2gen(events,
-        (parse_basecoro, (), {})
+        (parse_basecoro, (), {}),
+        *_depth_guard(validate_max_depth(max_depth))
     )
 
 
-def kvitems(events, prefix, map_type=None):
+def kvitems(events, prefix, map_type=None, max_depth=None):
     """Like ijson.kvitems, but takes events generated via ijson.parse instead of
     a file"""
     warnings.warn(_common_functions_warn, DeprecationWarning)
     return utils.coros2gen(events,
-        (kvitems_basecoro, (prefix,), {'map_type': map_type})
+        (kvitems_basecoro, (prefix,), {'map_type': map_type}),
+        *_depth_guard(validate_max_depth(max_depth))
     )
 
 
-def items(events, prefix, map_type=None):
+def items(events, prefix, map_type=None, max_depth=None):
     """Like ijson.items, but takes events generated via ijson.parse instead of
     a file"""
     warnings.warn(_common_functions_warn, DeprecationWarning)
     return utils.coros2gen(events,
-        (items_basecoro, (prefix,), {'map_type': map_type})
+        (items_basecoro, (prefix,), {'map_type': map_type}),
+        *_depth_guard(validate_max_depth(max_depth))
     )
 
 

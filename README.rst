@@ -407,6 +407,17 @@ to give users more fine-grained control over certain operations:
   controls whether C-style comments (e.g., ``/* a comment */``),
   which are not supported by the JSON standard,
   are allowed in the content or not.
+- The ``max_depth`` option (defaults to ``None``, meaning no limit)
+  caps how deeply arrays and objects may nest.
+  The root container counts as depth 1,
+  so ``max_depth=0`` allows only a scalar document.
+  A document nested deeper than the budget
+  raises ``ijson.JSONError`` instead of growing parser state,
+  prefixes and built objects without bound,
+  which makes it a guard for untrusted input.
+  The budget is enforced the same way by every backend,
+  so the same document is accepted or rejected
+  regardless of which backend is installed.
 - For functions taking a file-like object,
   an additional ``buf_size`` option (defaults to ``65536`` or 64KB)
   specifies the amount of bytes the library
