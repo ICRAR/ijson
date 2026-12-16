@@ -113,7 +113,7 @@ class progress_message:
 
 class AsyncReader:
     def __init__(self, data):
-        self.data = io.BytesIO(data)
+        self.data = data
 
     async def read(self, n=-1):
         return self.data.read(n)
@@ -149,11 +149,8 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
 
     # Prepare reader
     def get_reader():
-        if not benchmark_func:
-            return open(fname, 'rb')
-        elif args.run_async:
-            return AsyncReader(data)
-        return io.BytesIO(data)
+        reader = io.BytesIO(data) if benchmark_func else open(fname, 'rb')
+        return AsyncReader(reader) if args.run_async else reader
 
     for backend_name, backend in args.backends.items():
 
@@ -179,10 +176,7 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
             import asyncio
             loop = asyncio.new_event_loop()
             def run(reader):
-                try:
-                    loop.run_until_complete(_run_async(method, reader, *method_args, **method_kwargs))
-                finally:
-                    loop.close()
+                loop.run_until_complete(_run_async(method, reader, *method_args, **method_kwargs))
         elif args.run_coro:
             def run(reader):
                 from ijson.utils import sendable_list
@@ -200,11 +194,15 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
         # Go, go, go!
         durations = []
         now = time.perf_counter
-        for iteration in range(args.iterations):
-            with contextlib.closing(get_reader()) as reader:
-                start = now()
-                run(reader)
-                durations.append(now() - start)
+        try:
+            for iteration in range(args.iterations):
+                with contextlib.closing(get_reader()) as reader:
+                    start = now()
+                    run(reader)
+                    durations.append(now() - start)
+        finally:
+            if args.run_async:
+                loop.close()
         megabytes = size / 1024. / 1024.
         results = (
             (megabytes, args.method, bname, backend_name) +

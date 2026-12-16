@@ -41,6 +41,9 @@ def test_list():
 def test_more_iterations(iterations):
     _do_test_benchmark(extra_args=['-I', str(iterations)])
 
+def test_async_iterations():
+    _do_test_benchmark(extra_args=['-a', '-I', '2', '-b', 'long_list'])
+
 def test_input_files():
     fd, fname = tempfile.mkstemp()
     os.write(fd, JSON)
@@ -48,5 +51,6 @@ def test_input_files():
     try:
         _do_test_benchmark(extra_args=[fname])
         _do_test_benchmark(extra_args=[fname, fname])
+        _do_test_benchmark(extra_args=['-a', '-I', '2', fname])
     finally:
         os.unlink(fname)
