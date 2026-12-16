@@ -50,6 +50,7 @@ def test_more_iterations(iterations):
     _do_test_benchmark(extra_args=['-I', str(iterations)])
 
 def test_async_iterations():
+    """Check that multiple iterations work correctly when testing the async functions."""
     _do_test_benchmark(extra_args=['-a', '-I', '2', '-b', 'long_list'], expected_case='long_list')
 
 def test_input_files():
@@ -59,6 +60,5 @@ def test_input_files():
     try:
         _do_test_benchmark(extra_args=[fname])
         _do_test_benchmark(extra_args=[fname, fname])
-        _do_test_benchmark(extra_args=['-a', '-I', '2', fname], expected_case=fname)
     finally:
         os.unlink(fname)

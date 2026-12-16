@@ -113,7 +113,7 @@ class progress_message:
 
 class AsyncReader:
     def __init__(self, data):
-        self.data = data
+        self.data = io.BytesIO(data)
 
     async def read(self, n=-1):
         return self.data.read(n)
@@ -149,8 +149,11 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
 
     # Prepare reader
     def get_reader():
-        reader = io.BytesIO(data) if benchmark_func else open(fname, 'rb')
-        return AsyncReader(reader) if args.run_async else reader
+        if not benchmark_func:
+            return open(fname, 'rb')
+        elif args.run_async:
+            return AsyncReader(data)
+        return io.BytesIO(data)
 
     for backend_name, backend in args.backends.items():
 
@@ -172,9 +175,11 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
             method_kwargs['buf_size'] = args.bufsize
 
         # Prepare function that will run the benchmark
+        benchmark_ctx = contextlib.nullcontext()
         if args.run_async:
             import asyncio
             loop = asyncio.new_event_loop()
+            benchmark_ctx = contextlib.closing(loop)
             def run(reader):
                 loop.run_until_complete(_run_async(method, reader, *method_args, **method_kwargs))
         elif args.run_coro:
@@ -194,15 +199,12 @@ def run_benchmarks(args, benchmark_func=None, fname=None):
         # Go, go, go!
         durations = []
         now = time.perf_counter
-        try:
+        with benchmark_ctx:
             for iteration in range(args.iterations):
                 with contextlib.closing(get_reader()) as reader:
                     start = now()
                     run(reader)
                     durations.append(now() - start)
-        finally:
-            if args.run_async:
-                loop.close()
         megabytes = size / 1024. / 1024.
         results = (
             (megabytes, args.method, bname, backend_name) +
