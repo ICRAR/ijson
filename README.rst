@@ -320,24 +320,28 @@ receiving the results.
 
 In the following example
 the user is doing the reading
-instead of letting the library do it:
+instead of letting the library do it.
+We use a small in-memory file so you can try it directly:
 
 .. code-block:: python
 
+   import io
    import ijson
 
    @ijson.coroutine
    def print_cities():
-      while True:
-         obj = (yield)
-         if obj['type'] != 'city':
-            continue
-         print(obj)
+       while True:
+           obj = (yield)
+           if obj['type'] == 'city':
+               print(obj['name'])
 
+   f = io.BytesIO(
+       b'{"earth":{"europe":[{"type":"city","name":"Paris"},'
+       b'{"type":"river","name":"Seine"}]}}'
+   )
    coro = ijson.items_coro(print_cities(), 'earth.europe.item')
-   f = urlopen('http://.../')
-   for chunk in iter(functools.partial(f.read, buf_size)):
-      coro.send(chunk)
+   while chunk := f.read(16):
+       coro.send(chunk)
    coro.close()
 
 All four ijson iterators
@@ -357,17 +361,23 @@ like this:
 
 .. code-block:: python
 
+   import io
    import ijson
 
+   f = io.BytesIO(
+       b'{"earth":{"europe":[{"type":"city","name":"Paris"},'
+       b'{"type":"river","name":"Seine"}]}}'
+   )
    events = ijson.sendable_list()
    coro = ijson.items_coro(events, 'earth.europe.item')
-   f = urlopen('http://.../')
-   for chunk in iter(functools.partial(f.read, buf_size)):
-      coro.send(chunk)
-      process_accumulated_events(events)
-      del events[:]
+   while chunk := f.read(16):
+       coro.send(chunk)
+       for obj in events:
+           print(obj)
+       events.clear()
    coro.close()
-   process_accumulated_events(events)
+   for obj in events:
+       print(obj)
 
 
 Options
