@@ -21,6 +21,17 @@ _all_cfunct_types = (C_EMPTY, C_INT, C_LONG, C_LONGLONG, C_DOUBLE, C_STR,
                      C_STR_SIZE_T)
 
 
+def decode_string(data):
+    # yajl decodes \u escapes itself, and an unpaired surrogate escape comes
+    # back as the utf-8 encoding of the surrogate, which python refuses to
+    # decode; report it like any other parsing problem
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError as e:
+        msg = "string is not valid utf-8 (unpaired surrogate escape?)"
+        raise common.JSONError(msg) from e
+
+
 def _get_callback_data(yajl_version):
     c_str = C_STR if yajl_version == 1 else C_STR_SIZE_T
     return  [
@@ -32,9 +43,9 @@ def _get_callback_data(yajl_version):
         ('integer', 'number', C_LONG if yajl_version == 1 else C_LONGLONG, lambda v: int(v)),
         ('double', 'number', C_DOUBLE, lambda v: v),
         ('number', 'number', c_str, lambda v, l: common.integer_or_decimal(string_at(v, l).decode("utf-8"))),
-        ('string', 'string', c_str, lambda v, l: string_at(v, l).decode('utf-8')),
+        ('string', 'string', c_str, lambda v, l: decode_string(string_at(v, l))),
         ('start_map', 'start_map', C_EMPTY, lambda: None),
-        ('map_key', 'map_key', c_str, lambda v, l: string_at(v, l).decode('utf-8')),
+        ('map_key', 'map_key', c_str, lambda v, l: decode_string(string_at(v, l))),
         ('end_map', 'end_map', C_EMPTY, lambda: None),
         ('start_array', 'start_array', C_EMPTY, lambda: None),
         ('end_array', 'end_array', C_EMPTY, lambda: None),

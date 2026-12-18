@@ -72,6 +72,17 @@ YAJL_ALLOW_COMMENTS = 1
 YAJL_MULTIPLE_VALUES = 8
 
 
+def decode_string(data):
+    # yajl decodes \u escapes itself, and an unpaired surrogate escape comes
+    # back as the utf-8 encoding of the surrogate, which python refuses to
+    # decode; report it like any other parsing problem
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError as e:
+        msg = "string is not valid utf-8 (unpaired surrogate escape?)"
+        raise common.JSONError(msg) from e
+
+
 def append_event_to_ctx(event):
     def wrapper(func):
         @functools.wraps(func)
@@ -123,7 +134,7 @@ def number(val, length):
 @append_event_to_ctx('string')
 def string(val, length):
     # yajl gives an explicit length; ffi.string would stop at an embedded NUL
-    return ffi.buffer(val, length)[:].decode('utf-8')
+    return decode_string(ffi.buffer(val, length)[:])
 
 
 @ffi.callback('int(void *ctx)')
@@ -135,7 +146,7 @@ def start_map():
 @ffi.callback('int(void *ctx, const unsigned char *key, size_t stringLen)')
 @append_event_to_ctx('map_key')
 def map_key(key, length):
-    return ffi.buffer(key, length)[:].decode('utf-8')
+    return decode_string(ffi.buffer(key, length)[:])
 
 
 @ffi.callback('int(void *ctx)')
