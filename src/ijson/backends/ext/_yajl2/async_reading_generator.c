@@ -54,6 +54,7 @@ static void async_reading_generator_dealloc(async_reading_generator *self)
 	Py_XDECREF(self->read_func);
 	Py_XDECREF(self->file);
 	Py_XDECREF(self->coro);
+	pending_exception_clear(&self->pending_parsing_error);
 	Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
@@ -127,6 +128,10 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	if (maybe_pop_event(gen)) {
 		return NULL;
 	}
+	if (pending_exception_is_set(&gen->pending_parsing_error)) {
+		pending_exception_raise(&gen->pending_parsing_error);
+		return NULL;
+	}
 	// No events available and nothing else to read, we are done
 	if (gen->file_exhausted) {
 		PyErr_SetNone(PyExc_StopAsyncIteration);
@@ -198,7 +203,15 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	PyObject *res = ijson_yajl_parse(basic_parse_basecoro, view.buf, view.len);
 	PyBuffer_Release(&view);
 	Py_DECREF(buffer);
-	N_N(res);
+	if (res == NULL) {
+		gen->file_exhausted = 1;
+		pending_exception_catch(&gen->pending_parsing_error);
+		if (maybe_pop_event(gen)) {
+			return NULL;
+		}
+		pending_exception_raise(&gen->pending_parsing_error);
+		return NULL;
+	}
 	Py_DECREF(res);
 
 	// values are returned via StopIteration exception values

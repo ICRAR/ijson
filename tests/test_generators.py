@@ -1,9 +1,11 @@
+import asyncio
 import io
 
 import pytest
 
 from ijson import common
 
+from .support.async_ import AsyncReader
 from .test_base import JSON,  JSON_EVENTS, PARTIAL_ARRAY_JSONS, INVALID_JSONS
 
 
@@ -42,6 +44,37 @@ def test_extra_content_still_generates_results(backend):
         for event in backend.basic_parse(JSON + b"#"):
             events.append(event)
     assert events == JSON_EVENTS
+
+def test_async_events_before_an_error_are_generated(backend):
+    """An async iteration generates all events parsed before an error, then raises it"""
+    async def collect():
+        events = []
+        with pytest.raises(common.JSONError):
+            async for event in backend.basic_parse_async(AsyncReader(JSON + b"#")):
+                events.append(event)
+        return events
+    assert asyncio.run(collect()) == JSON_EVENTS
+
+def test_async_iteration_stops_after_an_error(backend):
+    """Checks that no further reads occur after an error is raised by an async iteration."""
+    class CountingReader(AsyncReader):
+        reads = 0
+        async def read(self, n=-1):
+            self.reads += 1
+            return await super().read(n)
+
+    async def run():
+        reader = CountingReader(b'BAD [1, 2]')
+        events = backend.basic_parse_async(reader, buf_size=4)
+        with pytest.raises(common.JSONError):
+            await anext(events)
+        reads_at_error = reader.reads
+        with pytest.raises(StopAsyncIteration):
+            await anext(events)
+        return reads_at_error, reader.reads
+
+    reads_at_error, reads_after = asyncio.run(run())
+    assert reads_after == reads_at_error
 
 def test_boundary_lexeme(backend):
     buf_size = JSON.index(b'false') + 1

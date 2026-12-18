@@ -36,6 +36,7 @@ class async_iterable:
         self.events = sendable_deque()
         self.coro = utils.chain(self.events, *coro_pipeline)
         self.coro_finished = False
+        self.error = None
         self.f = f
         self.buf_size = buf_size
         self.read = None
@@ -48,6 +49,9 @@ class async_iterable:
             self.read = await _get_read(self.f)
         if self.events:
             return self.events.popleft()
+        if self.error is not None:
+            error, self.error = self.error, None
+            raise error
         if self.coro_finished:
             raise StopAsyncIteration
         while True:
@@ -61,6 +65,14 @@ class async_iterable:
                 if self.events:
                     return self.events.popleft()
                 raise StopAsyncIteration
+            except Exception as ex:
+                # Like utils.coros2gen, hand out the events produced before
+                # the error, then raise it
+                self.coro_finished = True
+                if not self.events:
+                    raise
+                self.error = ex
+                return self.events.popleft()
 
 
 def _make_basic_parse_async(backend):
