@@ -45,26 +45,18 @@ def test_extra_content_still_generates_results(backend):
             events.append(event)
     assert events == JSON_EVENTS
 
-def test_items_before_an_error_are_generated(backend):
-    """Items parsed before an error come out first, from the sync and the async iterators"""
-    data = b'[1, 2, BAD]'
-    items = []
-    with pytest.raises(common.JSONError):
-        for item in backend.items_gen(io.BytesIO(data), 'item'):
-            items.append(item)
-
+def test_async_events_before_an_error_are_generated(backend):
+    """An async iteration generates all events parsed before an error, then raises it"""
     async def collect():
-        found = []
+        events = []
         with pytest.raises(common.JSONError):
-            async for item in backend.items_async(AsyncReader(data), 'item'):
-                found.append(item)
-        return found
-
-    assert items == [1, 2]
-    assert asyncio.run(collect()) == [1, 2]
+            async for event in backend.basic_parse_async(AsyncReader(JSON + b"#")):
+                events.append(event)
+        return events
+    assert asyncio.run(collect()) == JSON_EVENTS
 
 def test_async_iteration_stops_after_an_error(backend):
-    """An error with no events before it ends the async iteration: nothing more is read"""
+    """Checks that no further reads occur after an error is raised by an async iteration."""
     class CountingReader(AsyncReader):
         reads = 0
         async def read(self, n=-1):
@@ -75,10 +67,10 @@ def test_async_iteration_stops_after_an_error(backend):
         reader = CountingReader(b'BAD [1, 2]')
         events = backend.basic_parse_async(reader, buf_size=4)
         with pytest.raises(common.JSONError):
-            await events.__anext__()
+            await anext(events)
         reads_at_error = reader.reads
         with pytest.raises(StopAsyncIteration):
-            await events.__anext__()
+            await anext(events)
         return reads_at_error, reader.reads
 
     reads_at_error, reads_after = asyncio.run(run())

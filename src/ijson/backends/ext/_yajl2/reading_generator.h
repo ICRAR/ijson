@@ -15,6 +15,7 @@
 #include <Python.h>
 
 #include "coro_utils.h"
+#include "pending_exception.h"
 
 /**
  * reading_generator_t type definition
@@ -26,15 +27,7 @@ typedef struct _reading_generator {
     Py_ssize_t buf_size_size_t;
     void *buffer;
     PyObject *events;
-#if PY_VERSION_HEX >= 0x030C0000
-    PyObject *exc;
-#else
-    struct _exc {
-        PyObject *type;
-        PyObject *value;
-        PyObject *traceback;
-   } exc;
-#endif
+    pending_exception_t exc;
     Py_ssize_t pos;
 } reading_generator_t;
 

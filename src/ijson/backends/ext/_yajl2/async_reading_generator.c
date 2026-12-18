@@ -25,9 +25,6 @@ static int async_reading_generator_init(async_reading_generator *self, PyObject 
 	self->events = NULL;
 	self->index = 0;
 	self->file_exhausted = 0;
-	self->error_type = NULL;
-	self->error_value = NULL;
-	self->error_traceback = NULL;
 
 	M1_Z(PyArg_ParseTuple(args, "OO", &self->file, &self->buf_size));
 	Py_INCREF(self->file);
@@ -57,9 +54,7 @@ static void async_reading_generator_dealloc(async_reading_generator *self)
 	Py_XDECREF(self->read_func);
 	Py_XDECREF(self->file);
 	Py_XDECREF(self->coro);
-	Py_XDECREF(self->error_type);
-	Py_XDECREF(self->error_value);
-	Py_XDECREF(self->error_traceback);
+	pending_exception_clear(&self->pending_parsing_error);
 	Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
@@ -133,10 +128,8 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	if (maybe_pop_event(gen)) {
 		return NULL;
 	}
-	// Every event before a parsing error is out: raise the error
-	if (gen->error_type != NULL) {
-		PyErr_Restore(gen->error_type, gen->error_value, gen->error_traceback);
-		gen->error_type = gen->error_value = gen->error_traceback = NULL;
+	if (pending_exception_is_set(&gen->pending_parsing_error)) {
+		pending_exception_raise(&gen->pending_parsing_error);
 		return NULL;
 	}
 	// No events available and nothing else to read, we are done
@@ -211,14 +204,12 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	PyBuffer_Release(&view);
 	Py_DECREF(buffer);
 	if (res == NULL) {
-		// A parsing error ends the iteration: nothing more is read after it
 		gen->file_exhausted = 1;
-		// Like utils.coros2gen, hand out the events produced before the error first
-		if (PyList_Size(gen->events) - gen->index <= 0) {
+		pending_exception_catch(&gen->pending_parsing_error);
+		if (maybe_pop_event(gen)) {
 			return NULL;
 		}
-		PyErr_Fetch(&gen->error_type, &gen->error_value, &gen->error_traceback);
-		maybe_pop_event(gen);
+		pending_exception_raise(&gen->pending_parsing_error);
 		return NULL;
 	}
 	Py_DECREF(res);

@@ -15,6 +15,7 @@
 #include <Python.h>
 
 #include "coro_utils.h"
+#include "pending_exception.h"
 
 /**
  * async_reading_generator definition. It keeps the state of the current reading
@@ -30,10 +31,7 @@ typedef struct {
 	PyObject *events;
 	Py_ssize_t index;
 	int file_exhausted;
-	/* An error raised while parsing, held back until the events before it are out */
-	PyObject *error_type;
-	PyObject *error_value;
-	PyObject *error_traceback;
+	pending_exception_t pending_parsing_error;
 } async_reading_generator;
 
 /*
