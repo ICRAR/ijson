@@ -2,6 +2,8 @@
 
 ## Development
 
+* Fixed an `Event loop is closed` error when running async benchmarks
+  with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key
   the prefix `.item`, like the other backends, instead of `item`.
   It used to report that array's contents as if they were
@@ -42,7 +44,8 @@
 * The `python` backend correctly closes its internal generators
   when the result  of `read()` method fails to be decoded as a utf8 byte sequence.
 * The `yajl2_c` backend now releases the result returned by the user-provided async `read()` method
-  when parsing that buffer fails.
+  when parsing that buffer fails, when it is not a bytes-like object,
+  or when it is not awaitable at all.
 * The `yajl2_c` backend correctly propagates exceptions raised by `items()`
   and `kvitems()`. It used to keep parsing with the error pending, which
   later surfaced as an unrelated `SystemError` or crashed the interpreter.
@@ -64,6 +67,26 @@
   abandoned before the object being built is complete. The builder held the
   last key it was given and never released it when destroyed, so the key
   stayed alive for the life of the process.
+* `parse()`, `items()` and `kvitems()` no longer rebuild an event's prefix by
+  joining the whole path on every event, which made the cost of each event grow
+  with the document's nesting depth. Each level now keeps the prefix it was
+  given with its own name appended, like the `yajl2_c` coroutine already does.
+  This covers the `python`, `yajl`, `yajl2` and `yajl2_cffi` backends, which
+  share `ijson.common.parse_basecoro`. A value event arriving before the
+  `map_key` it belongs to now reports a `None` prefix, as it does on the
+  `yajl2_c` backend, instead of raising `TypeError`.
+* The `yajl2_c` backend now releases the code object it looks up on each
+  asynchronous read to tell a generator-based coroutine from a normal awaitable.
+* `ijson.from_iter()` no longer treats an empty chunk coming out of the
+  iterable it was given as the end of the document. An empty `read()` result
+  means end of file, but an empty chunk doesn't mean the iterable is
+  exhausted, so documents split with one in them were silently truncated
+  or reported as incomplete.
+* The `yajl2` ctypes backend no longer truncates the length of a string,
+  map key or number token of 2^32 bytes or more. It declared the length
+  yajl hands those callbacks as an `unsigned int`, which is yajl 1's type;
+  yajl 2 uses `size_t`, so on 64-bit platforms only the low 32 bits were
+  read and the token was silently reported as a shorter prefix of itself.
 
 ## [3.6.0]
 

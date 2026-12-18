@@ -101,8 +101,10 @@ static PyObject *maybe_pop_event(async_reading_generator *self)
 static int is_gen_coroutine(PyObject *o)
 {
 	if (PyGen_CheckExact(o)) {
-		PyCodeObject *code = (PyCodeObject *)PyObject_GetAttrString(o, "gi_code");
-		return code->co_flags & CO_ITERABLE_COROUTINE;
+		PyObject *code = PyObject_GetAttrString(o, "gi_code");
+		int is_coroutine = ((PyCodeObject *)code)->co_flags & CO_ITERABLE_COROUTINE;
+		Py_DECREF(code);
+		return is_coroutine;
 	}
 	return 0;
 }
@@ -167,7 +169,11 @@ static PyObject *async_reading_generator_next(PyObject *self)
 				Py_INCREF(gen->awaitable);
 			}
 			else {
-				N_N(gen->awaitable = PyObject_CallMethod(read_coro, "__await__", NULL));
+				gen->awaitable = PyObject_CallMethod(read_coro, "__await__", NULL);
+				if (gen->awaitable == NULL) {
+					Py_DECREF(read_coro);
+					return NULL;
+				}
 			}
 			assert(PyIter_Check(gen->awaitable));
 			Py_DECREF(read_coro);
@@ -195,7 +201,10 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	PyObject *buffer = value_from_stopiteration();
 
 	Py_buffer view;
-	N_M1(PyObject_GetBuffer(buffer, &view, PyBUF_SIMPLE));
+	if (PyObject_GetBuffer(buffer, &view, PyBUF_SIMPLE) == -1) {
+		Py_DECREF(buffer);
+		return NULL;
+	}
 	gen->file_exhausted = (view.len == 0);
 	BasicParseBasecoro *basic_parse_basecoro = (BasicParseBasecoro *)gen->coro;
 	PyObject *res = ijson_yajl_parse(basic_parse_basecoro, view.buf, view.len);

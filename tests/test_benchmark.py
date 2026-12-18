@@ -5,10 +5,11 @@ import tempfile
 
 import pytest
 
+from ijson.benchmark import load_backends
 from tests.test_base import JSON
 
 
-def _do_test_benchmark(method="basic_parse", multiple_values=True, extra_args=None):
+def _do_test_benchmark(method="basic_parse", multiple_values=True, extra_args=None, expected_case=None):
     # Use python backend to ensure multiple_values works
     if multiple_values:
         env = dict(os.environ)
@@ -27,6 +28,13 @@ def _do_test_benchmark(method="basic_parse", multiple_values=True, extra_args=No
     out, err = proc.communicate()
     status = proc.wait()
     assert 0 == status, "out:\n%s\nerr:%s" % (out.decode('utf-8'), err.decode('utf-8'))
+    if expected_case is not None:
+        # Iterations are summarized in one row per backend, after the header.
+        rows = out.decode('utf-8').splitlines()[1:]
+        backends = load_backends()
+        assert len(rows) == len(backends)
+        for row, backend in zip(rows, backends):
+            assert f', {method}, {expected_case}, {backend}, ' in row
 
 @pytest.mark.parametrize("input_type", ("gen", "coro", "async"))
 @pytest.mark.parametrize("method", ("basic_parse", "parse", "kvitems", "items"))
@@ -40,6 +48,10 @@ def test_list():
 @pytest.mark.parametrize("iterations", (1, 2, 3))
 def test_more_iterations(iterations):
     _do_test_benchmark(extra_args=['-I', str(iterations)])
+
+def test_async_iterations():
+    """Check that multiple iterations work correctly when testing the async functions."""
+    _do_test_benchmark(extra_args=['-a', '-I', '2', '-b', 'long_list'], expected_case='long_list')
 
 def test_input_files():
     fd, fname = tempfile.mkstemp()

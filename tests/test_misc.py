@@ -1,4 +1,5 @@
 import collections
+import ctypes
 import gc
 import importlib.util
 import io
@@ -91,6 +92,39 @@ class TestMisc:
                 return 0
 
         assert [("start_array", None), ("end_array", None)] == list(backend.basic_parse(ReleasingReadinto(), buf_size=16))
+
+    @pytest.mark.skipif(sys.implementation.name != "cpython",
+                        reason="deterministic refcounting is CPython-only")
+    def test_yajl2_c_async_types_coroutine_read_doesnt_leak_its_code(self):
+        """Check that reading from a types.coroutine read() releases its gi_code.
+
+        The code object is looked up on each read to tell a generator-based
+        coroutine from a normal awaitable."""
+        backend = _get_yajl2_c_backend_or_skip()
+        from .support.async_types_coroutines import AsyncReaderTypesCoroutine, get_all
+
+        code = AsyncReaderTypesCoroutine.read.__code__
+        refcount = sys.getrefcount(code)
+        assert JSON_EVENTS == get_all(backend.basic_parse_async, JSON, buf_size=16)
+        assert refcount == sys.getrefcount(code)
+
+    @pytest.mark.skipif(ctypes.sizeof(ctypes.c_size_t) == ctypes.sizeof(ctypes.c_uint),
+                        reason="size_t and unsigned int are the same width on this platform")
+    @pytest.mark.parametrize("field", ["number", "string", "map_key"])
+    def test_yajl2_ctypes_string_callback_length_is_a_size_t(self, field):
+        """Check that a length not fitting in 32 bits reaches the callback intact."""
+        ctypes_common = pytest.importorskip("ijson.backends._yajl2_ctypes_common")
+        functype = {
+            name: functype
+            for name, _, functype, _ in ctypes_common._get_callback_data(2)
+        }[field]
+
+        lengths = []
+        callback = functype(lambda _ctx, _data, length: lengths.append(length) or 1)
+        # yajl 2 declares stringLen/numberLen as size_t
+        callback(None, None, 2 ** 32 + 3)
+
+        assert lengths == [2 ** 32 + 3]
 
 
 class TestObjectBuilder:
