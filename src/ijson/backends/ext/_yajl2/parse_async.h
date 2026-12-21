@@ -15,8 +15,8 @@
 #include <Python.h>
 
 /**
- * parse_async asynchronous iterable object type
+ * Create and return a new parse_async type for the given module.
  */
-extern PyTypeObject ParseAsync_Type;
+PyObject* create_parse_async_type(PyObject *module);
 
 #endif // PARSE_ASYNC_H

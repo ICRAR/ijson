@@ -96,18 +96,24 @@ static PyMethodDef items_basecoro_methods[] = {
 	{NULL, NULL, 0, NULL}
 };
 
-/*
- * items generator object type
- */
-PyTypeObject ItemsBasecoro_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(ItemsBasecoro),
-	.tp_name = "_yajl2.items_basecoro",
-	.tp_doc = "Coroutine dispatching fully-built objects for the given prefix",
-	.tp_init = (initproc)items_basecoro_init,
-	.tp_dealloc = (destructor)items_basecoro_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = ijson_return_none,
-	.tp_methods = items_basecoro_methods
+static PyType_Slot items_basecoro_type_slots[] = {
+	{Py_tp_doc, "Coroutine dispatching fully-built objects for the given prefix"},
+	{Py_tp_init, items_basecoro_init},
+	{Py_tp_dealloc, items_basecoro_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, ijson_return_none},
+	{Py_tp_methods, items_basecoro_methods},
+	{0, NULL},
 };
+
+static PyType_Spec ItemsBasecoro_TypeSpec = {
+	.name = "_yajl2.items_basecoro",
+	.basicsize = sizeof(ItemsBasecoro),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = items_basecoro_type_slots,
+};
+
+PyObject* create_items_basecoro_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &ItemsBasecoro_TypeSpec, NULL);
+}

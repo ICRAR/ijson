@@ -36,7 +36,7 @@ typedef struct {
 /**
  * basic_parse_basecoro coroutine object type
  */
-extern PyTypeObject BasicParseBasecoro_Type;
+//extern PyTypeObject BasicParseBasecoro_Type;
 
 /**
  * Utility function to check if an object is an basic_parse_basecoro coroutine or not
@@ -47,5 +47,10 @@ extern PyTypeObject BasicParseBasecoro_Type;
  * yajl parsing routine wrapper that turns yajl errors into exceptions
  */
 PyObject* ijson_yajl_parse(BasicParseBasecoro *coro, char *buffer, size_t length);
+
+/**
+ * Create and return a new basic_parse_basecoro type for the given module.
+ */
+PyObject* create_basic_parse_basecoro_type(PyObject *module);
 
 #endif // BASIC_PARSE_BASECORO_H

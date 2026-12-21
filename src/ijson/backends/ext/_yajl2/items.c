@@ -21,10 +21,12 @@ static int itemsgen_init(ItemsGen *self, PyObject *args, PyObject *kwargs)
 {
 	PyObject *reading_args = PySequence_GetSlice(args, 0, 2);
 	PyObject *items_args = PySequence_GetSlice(args, 2, 4);
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&ItemsBasecoro_Type, items_args, NULL},
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->ItemsBaseCoro_Type, items_args, NULL},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
 	int res = reading_generator_init(&self->reading_gen, reading_args, coro_pipeline);
@@ -45,17 +47,23 @@ static PyObject* itemsgen_iternext(PyObject *self)
 	return reading_generator_next(&gen->reading_gen);
 }
 
-/*
- * items generator object type
- */
-PyTypeObject ItemsGen_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(ItemsGen),
-	.tp_name = "_yajl2.items",
-	.tp_doc = "Generates items",
-	.tp_init = (initproc)itemsgen_init,
-	.tp_dealloc = (destructor)itemsgen_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = itemsgen_iternext
+static PyType_Slot itemsgen_type_slots[] = {
+	{Py_tp_doc, "Generates items"},
+	{Py_tp_init, itemsgen_init},
+	{Py_tp_dealloc, itemsgen_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, itemsgen_iternext},
+	{0, NULL},
 };
+
+static PyType_Spec ItemsGen_TypeSpec = {
+	.name = "_yajl2.items",
+	.basicsize = sizeof(ItemsGen),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = itemsgen_type_slots,
+};
+
+PyObject* create_items_gen_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &ItemsGen_TypeSpec, NULL);
+}

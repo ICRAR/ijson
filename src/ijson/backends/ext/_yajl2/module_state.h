@@ -29,6 +29,20 @@ typedef struct _yajl2_state {
 	PyObject *JSONError;
 	PyObject *IncompleteJSONError;
 	PyObject *Decimal;
+
+	PyTypeObject *BasicParseBaseCoro_Type;
+	PyTypeObject *BasicParseGen_Type;
+	PyTypeObject *BasicParseAsync_Type;
+	PyTypeObject *ParseBaseCoro_Type;
+	PyTypeObject *ParseGen_Type;
+	PyTypeObject *ParseAsync_Type;
+	PyTypeObject *KVItemsBaseCoro_Type;
+	PyTypeObject *KVItemsGen_Type;
+	PyTypeObject *KVItemsAsync_Type;
+	PyTypeObject *ItemsBaseCoro_Type;
+	PyTypeObject *ItemsGen_Type;
+	PyTypeObject *ItemsAsync_Type;
+	PyTypeObject *AsyncReadingGeneratorType;
 } yajl2_state;
 
 /**

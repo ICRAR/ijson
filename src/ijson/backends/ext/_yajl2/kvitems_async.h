@@ -15,8 +15,8 @@
 #include <Python.h>
 
 /**
- * kvitems_async asynchronous iterable object type
+ * Create and return a new kvitems_async type for the given module.
  */
-extern PyTypeObject KVItemsAsync_Type;
+PyObject* create_kvitems_async_type(PyObject *module);
 
 #endif // KVITEMS_ASYNC_H

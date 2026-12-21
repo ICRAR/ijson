@@ -25,7 +25,8 @@ static inline enames_t get_enames(void *ctx)
 static inline
 int add_event_and_value(void *ctx, PyObject *evt_name, PyObject *val) {
 	PyObject *target_send = ((yajl_parse_context *)ctx)->target_send;
-	if (ParseBasecoro_Check(target_send)) {
+	yajl2_state *state = ((yajl_parse_context *)ctx)->module_state;
+	if (Py_TYPE(target_send) == state->ParseBaseCoro_Type) {
 		PyObject *res = parse_basecoro_send_impl(target_send, evt_name, val);
 		Py_DECREF(val);
 		Z_N(res);
@@ -269,15 +270,24 @@ static PyMethodDef basic_parse_basecoro_methods[] = {
 	{NULL, NULL, 0, NULL}
 };
 
-PyTypeObject BasicParseBasecoro_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(BasicParseBasecoro),
-	.tp_name = "_yajl2.basic_parse_basecoro",
-	.tp_doc = "Coroutine dispatching (evt,value) pairs",
-	.tp_init = (initproc)basic_parse_basecoro_init,
-	.tp_dealloc = (destructor)basic_parse_basecoro_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = ijson_return_none,
-	.tp_methods = basic_parse_basecoro_methods
+static PyType_Slot basic_parse_basecoro_type_slots[] = {
+	{Py_tp_doc, "Coroutine dispatching (evt,value) pairs"},
+	{Py_tp_init, basic_parse_basecoro_init},
+	{Py_tp_dealloc, basic_parse_basecoro_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, ijson_return_none},
+	{Py_tp_methods, basic_parse_basecoro_methods},
+	{0, NULL},
 };
+
+static PyType_Spec BasicParseBasecoro_TypeSpec = {
+	.name = "_yajl2.basic_parse_basecoro",
+	.basicsize = sizeof(BasicParseBasecoro),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = basic_parse_basecoro_type_slots,
+};
+
+PyObject* create_basic_parse_basecoro_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &BasicParseBasecoro_TypeSpec, NULL);
+}

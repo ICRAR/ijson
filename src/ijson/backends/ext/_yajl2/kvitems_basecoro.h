@@ -31,16 +31,6 @@ typedef struct {
 } KVItemsBasecoro;
 
 /**
- * kvitems_basecoro coroutine object type
- */
-extern PyTypeObject KVItemsBasecoro_Type;
-
-/**
- * Utility function to check if an object is a kvitems_basecoro coroutine or not
- */
-#define KVItemsBasecoro_Check(o) (Py_TYPE(o) == &KVItemsBasecoro_Type)
-
-/**
  * The implementation of the kvitems_basecoro.send() method accepting an unpacked
  * event
  * @param self A kvitems_basecoro coroutine
@@ -50,5 +40,10 @@ extern PyTypeObject KVItemsBasecoro_Type;
  * @return None, or NULL in case of an error
  */
 PyObject* kvitems_basecoro_send_impl(PyObject *self, PyObject *path, PyObject *event, PyObject *value);
+
+/**
+ * Create and return a new kvitems_basecoro type for the given module.
+ */
+PyObject* create_kvitems_basecoro_type(PyObject *module);
 
 #endif /* KVITEMS_BASECORO_H */

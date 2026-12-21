@@ -25,8 +25,8 @@ typedef struct {
 } BasicParseGen;
 
 /**
- * basic_parse generator object type
+ * Create and return a new basic_parse type for the given module.
  */
-extern PyTypeObject BasicParseGen_Type;
+PyObject* create_basic_parse_gen_type(PyObject *module);
 
 #endif // BASIC_PARSE_H

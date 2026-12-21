@@ -21,10 +21,12 @@ static int kvitemsgen_init(KVItemsGen *self, PyObject *args, PyObject *kwargs)
 {
 	PyObject *reading_args = PySequence_GetSlice(args, 0, 2);
 	PyObject *kvitems_args = PySequence_GetSlice(args, 2, 4);
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&KVItemsBasecoro_Type, kvitems_args, NULL},
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->KVItemsBaseCoro_Type, kvitems_args, NULL},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
 	int res = reading_generator_init(&self->reading_gen, reading_args, coro_pipeline);
@@ -45,17 +47,23 @@ static PyObject* kvitemsgen_iternext(PyObject *self)
 	return reading_generator_next(&gen->reading_gen);
 }
 
-/*
- * kvitems generator object type
- */
-PyTypeObject KVItemsGen_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(KVItemsGen),
-	.tp_name = "_yajl2.kvitems",
-	.tp_doc = "Generates key/value pairs",
-	.tp_init = (initproc)kvitemsgen_init,
-	.tp_dealloc = (destructor)kvitemsgen_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = kvitemsgen_iternext
+static PyType_Slot kvitemsgen_type_slots[] = {
+	{Py_tp_doc, "Generates key/value pairs"},
+	{Py_tp_init, kvitemsgen_init},
+	{Py_tp_dealloc, kvitemsgen_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, kvitemsgen_iternext},
+	{0, NULL},
 };
+
+static PyType_Spec KVItemsGen_TypeSpec = {
+	.name = "_yajl2.kvitems",
+	.basicsize = sizeof(KVItemsGen),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = kvitemsgen_type_slots,
+};
+
+PyObject* create_kvitems_gen_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &KVItemsGen_TypeSpec, NULL);
+}

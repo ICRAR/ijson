@@ -10,11 +10,9 @@
 
 
 #include "async_reading_generator.h"
-#include "basic_parse_basecoro.h"
-#include "parse_basecoro.h"
-#include "kvitems_basecoro.h"
 #include "common.h"
 #include "coro_utils.h"
+#include "module_state.h"
 
 /**
  * kvitems_async asynchronous iterable object structure
@@ -31,13 +29,15 @@ static int kvitemsasync_init(KVItemsAsync *self, PyObject *args, PyObject *kwarg
 {
 	PyObject *reading_args = PySequence_GetSlice(args, 0, 2);
 	PyObject *kvitems_args = PySequence_GetSlice(args, 2, 4);
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&KVItemsBasecoro_Type, kvitems_args, NULL},
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->KVItemsBaseCoro_Type, kvitems_args, NULL},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
-	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)&AsyncReadingGeneratorType, reading_args));
+	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)state->AsyncReadingGeneratorType, reading_args));
 	int ret = async_reading_generator_add_coro(self->reading_generator, coro_pipeline);
 	Py_DECREF(kvitems_args);
 	Py_DECREF(reading_args);
@@ -56,19 +56,24 @@ static PyObject *kvitemsasync_anext(PyObject *self)
 	return (PyObject *)gen->reading_generator;
 }
 
-static PyAsyncMethods kvitemsasync_methods = {
-	.am_await = ijson_return_self,
-	.am_aiter = ijson_return_self,
-	.am_anext = kvitemsasync_anext
+static PyType_Slot kvitemsasync_type_slots[] = {
+	{Py_tp_doc, "Asynchronous iterable yielding (evt,value) tuples"},
+	{Py_tp_init, kvitemsasync_init},
+	{Py_tp_dealloc, kvitemsasync_dealloc},
+	{Py_am_await, ijson_return_self},
+	{Py_am_aiter, ijson_return_self},
+	{Py_am_anext, kvitemsasync_anext},
+	{0, NULL},
 };
 
-PyTypeObject KVItemsAsync_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(KVItemsAsync),
-	.tp_name = "_yajl2._kvitems_async",
-	.tp_doc = "Asynchronous iterable yielding key/value pairs",
-	.tp_init = (initproc)kvitemsasync_init,
-	.tp_dealloc = (destructor)kvitemsasync_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_as_async = &kvitemsasync_methods
+static PyType_Spec KVItemsAsync_TypeSpec = {
+	.name = "_yajl2.kvitems_async",
+	.basicsize = sizeof(KVItemsAsync),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = kvitemsasync_type_slots,
 };
+
+PyObject* create_kvitems_async_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &KVItemsAsync_TypeSpec, NULL);
+}

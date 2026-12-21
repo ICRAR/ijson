@@ -28,12 +28,14 @@ typedef struct {
  */
 static int parseasync_init(ParseAsync *self, PyObject *args, PyObject *kwargs)
 {
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
-	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)&AsyncReadingGeneratorType, args));
+	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)state->AsyncReadingGeneratorType, args));
 	return async_reading_generator_add_coro(self->reading_generator, coro_pipeline);
 }
 
@@ -49,19 +51,24 @@ static PyObject *parseasync_anext(PyObject *self)
 	return (PyObject *)gen->reading_generator;
 }
 
-static PyAsyncMethods parseasync_methods = {
-	.am_await = ijson_return_self,
-	.am_aiter = ijson_return_self,
-	.am_anext = parseasync_anext
+static PyType_Slot parseasync_type_slots[] = {
+	{Py_tp_doc, "Asynchronous iterable yielding (path,evt,value) tuples"},
+	{Py_tp_init, parseasync_init},
+	{Py_tp_dealloc, parseasync_dealloc},
+	{Py_am_await, ijson_return_self},
+	{Py_am_aiter, ijson_return_self},
+	{Py_am_anext, parseasync_anext},
+	{0, NULL},
 };
 
-PyTypeObject ParseAsync_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(ParseAsync),
-	.tp_name = "_yajl2._parse_async",
-	.tp_doc = "Asynchronous iterable yielding (path,evt,value) tuples",
-	.tp_init = (initproc)parseasync_init,
-	.tp_dealloc = (destructor)parseasync_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_as_async = &parseasync_methods
+static PyType_Spec ParseBasecoro_TypeSpec = {
+	.name = "_yajl2.parse_async",
+	.basicsize = sizeof(ParseAsync),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = parseasync_type_slots,
 };
+
+PyObject* create_parse_async_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &ParseBasecoro_TypeSpec, NULL);
+}

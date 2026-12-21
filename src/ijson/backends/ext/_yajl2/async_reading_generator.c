@@ -41,8 +41,8 @@ static int async_reading_generator_init(async_reading_generator *self, PyObject 
 int async_reading_generator_add_coro(async_reading_generator *self, pipeline_node *coro_pipeline)
 {
 	M1_N(self->coro = chain(self->events, coro_pipeline));
-	assert(("async_reading_generator works only with basic_parse_basecoro",
-		        BasicParseBasecoro_Check(self->coro)));
+//	assert(("async_reading_generator works only with basic_parse_basecoro",
+//		        BasicParseBasecoro_Check(self->coro)));
 	return 0;
 }
 
@@ -223,19 +223,24 @@ static PyObject *async_reading_generator_next(PyObject *self)
 	Py_RETURN_NONE;
 }
 
-static PyAsyncMethods async_reading_generator_methods = {
-	.am_await = ijson_return_self,
+static PyType_Slot async_reading_generator_type_slots[] = {
+	{Py_tp_doc, "The awaitable yielded by the asynchronous iterables"},
+	{Py_tp_init, async_reading_generator_init},
+	{Py_tp_dealloc, async_reading_generator_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, async_reading_generator_next},
+	{Py_am_await, ijson_return_self},
+	{0, NULL},
 };
 
-PyTypeObject AsyncReadingGeneratorType = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(async_reading_generator),
-	.tp_name = "_yajl2.async_reading_generator",
-	.tp_doc = "The awaitable yielded by the asynchronous iterables",
-	.tp_init = (initproc)async_reading_generator_init,
-	.tp_dealloc = (destructor)async_reading_generator_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_as_async = &async_reading_generator_methods,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = async_reading_generator_next,
+static PyType_Spec AsyncReadingGeneratorType = {
+	.name = "_yajl2.async_reading_generator",
+	.basicsize = sizeof(async_reading_generator),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = async_reading_generator_type_slots,
 };
+
+PyObject* create_async_reading_generator_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &AsyncReadingGeneratorType, NULL);
+}

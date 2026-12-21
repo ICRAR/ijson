@@ -27,16 +27,6 @@ typedef struct {
 } ParseBasecoro;
 
 /**
- * parse_basecoro coroutine object type
- */
-extern PyTypeObject ParseBasecoro_Type;
-
-/**
- * Utility function to check if an object is a parse_basecoro coroutine or not
- */
-#define ParseBasecoro_Check(o) (Py_TYPE(o) == &ParseBasecoro_Type)
-
-/**
  * The implementation of the parse_basecoro.send() method accepting an unpacked
  * event
  * @param self A parse_basecoro coroutine
@@ -46,5 +36,10 @@ extern PyTypeObject ParseBasecoro_Type;
  * @return None, or NULL in case of an error
  */
 PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *value);
+
+/**
+ * Create and return a new parse_basecoro type for the given module.
+ */
+PyObject* create_parse_basecoro_type(PyObject *module);
 
 #endif // PARSE_BASECORO_H

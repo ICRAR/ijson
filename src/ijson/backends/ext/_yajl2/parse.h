@@ -22,8 +22,8 @@ typedef struct {
 } ParseGen;
 
 /**
- * parse generator object type
+ * Create and return a new parse type for the given module.
  */
-extern PyTypeObject ParseGen_Type;
+PyObject* create_parse_gen_type(PyObject *module);
 
 #endif // PARSE_H

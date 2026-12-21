@@ -23,8 +23,8 @@ typedef struct {
 
 
 /**
- * items generator object type
+ * Create and return a new items type for the given module.
  */
-extern PyTypeObject ItemsGen_Type;
+PyObject* create_items_gen_type(PyObject *module);
 
 #endif /* ITEMS_H */

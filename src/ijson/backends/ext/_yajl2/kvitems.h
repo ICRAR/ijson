@@ -22,8 +22,8 @@ typedef struct {
 } KVItemsGen;
 
 /**
- * kvitems generator object type
+ * Create and return a new kvitems type for the given module.
  */
-extern PyTypeObject KVItemsGen_Type;
+PyObject* create_kvitems_gen_type(PyObject *module);
 
 #endif /* KVITEMS_H */

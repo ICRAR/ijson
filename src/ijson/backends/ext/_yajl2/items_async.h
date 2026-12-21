@@ -15,8 +15,8 @@
 #include <Python.h>
 
 /**
- * items_async asynchronous iterable object type
+ * Create and return a new items_async type for the given module.
  */
-extern PyTypeObject ItemsAsync_Type;
+PyObject* create_items_async_type(PyObject *module);
 
 #endif // ITEMS_ASYNC_H

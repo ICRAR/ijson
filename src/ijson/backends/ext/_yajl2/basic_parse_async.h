@@ -15,8 +15,8 @@
 #include <Python.h>
 
 /**
- * basic_parse_async asynchronous iterable object type
+ * Create and return a new basic_parse_async type for the given module.
  */
-extern PyTypeObject BasicParseAsync_Type;
+PyObject* create_basic_parse_async_type(PyObject *module);
 
 #endif // BASIC_PARSE_H

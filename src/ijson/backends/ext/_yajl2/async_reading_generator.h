@@ -40,6 +40,9 @@ typedef struct {
  */
 int async_reading_generator_add_coro(async_reading_generator *self, pipeline_node *coro_pipeline);
 
-extern PyTypeObject AsyncReadingGeneratorType;
+/**
+ * Create and return a new async_reading_generator type for the given module.
+ */
+PyObject* create_async_reading_generator_type(PyObject *module);
 
 #endif // ASYNC_READING_GENERATOR_H

@@ -18,9 +18,11 @@
  */
 static int parsegen_init(ParseGen *self, PyObject *args, PyObject *kwargs)
 {
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
 	M1_M1(reading_generator_init(&self->reading_gen, args, coro_pipeline));
@@ -38,14 +40,23 @@ static PyObject* parsegen_iternext(PyObject *self)
 	return reading_generator_next(&gen->reading_gen);
 }
 
-PyTypeObject ParseGen_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(ParseGen),
-	.tp_name = "_yajl2.parse",
-	.tp_doc = "Generates (path,evt,value)",
-	.tp_init = (initproc)parsegen_init,
-	.tp_dealloc = (destructor)parsegen_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = parsegen_iternext
+static PyType_Slot parsegen_type_slots[] = {
+	{Py_tp_doc, "Generates (path,evt,value)"},
+	{Py_tp_init, parsegen_init},
+	{Py_tp_dealloc, parsegen_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, parsegen_iternext},
+	{0, NULL},
 };
+
+static PyType_Spec ParseGen_TypeSpec = {
+	.name = "_yajl2.parse",
+	.basicsize = sizeof(ParseGen),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = parsegen_type_slots,
+};
+
+PyObject* create_parse_gen_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &ParseGen_TypeSpec, NULL);
+}

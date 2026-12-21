@@ -120,18 +120,24 @@ static PyMethodDef kvitems_basecoro_methods[] = {
 	{NULL, NULL, 0, NULL}
 };
 
-/*
- * kvitems generator object type
- */
-PyTypeObject KVItemsBasecoro_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(KVItemsBasecoro),
-	.tp_name = "_yajl2.kvitems_basecoro",
-	.tp_doc = "Coroutine dispatching (key, value) tuples",
-	.tp_init = (initproc)kvitems_basecoro_init,
-	.tp_dealloc = (destructor)kvitems_basecoro_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_iter = ijson_return_self,
-	.tp_iternext = ijson_return_none,
-	.tp_methods = kvitems_basecoro_methods
+static PyType_Slot kvitems_basecoro_type_slots[] = {
+	{Py_tp_doc, "Coroutine dispatching (key, value) tuples"},
+	{Py_tp_init, kvitems_basecoro_init},
+	{Py_tp_dealloc, kvitems_basecoro_dealloc},
+	{Py_tp_iter, ijson_return_self},
+	{Py_tp_iternext, ijson_return_none},
+	{Py_tp_methods, kvitems_basecoro_methods},
+	{0, NULL},
 };
+
+static PyType_Spec KVItemsBasecoro_TypeSpec = {
+	.name = "_yajl2.kvitems_basecoro",
+	.basicsize = sizeof(KVItemsBasecoro),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = kvitems_basecoro_type_slots,
+};
+
+PyObject* create_kvitems_basecoro_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &KVItemsBasecoro_TypeSpec, NULL);
+}

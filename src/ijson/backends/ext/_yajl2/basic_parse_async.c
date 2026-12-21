@@ -27,11 +27,13 @@ typedef struct {
  */
 static int basicparseasync_init(BasicParseAsync *self, PyObject *args, PyObject *kwargs)
 {
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
-	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)&AsyncReadingGeneratorType, args));
+	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)state->AsyncReadingGeneratorType, args));
 	return async_reading_generator_add_coro(self->reading_generator, coro_pipeline);
 }
 
@@ -47,19 +49,24 @@ static PyObject *basicparseasync_anext(PyObject *self)
 	return (PyObject *)gen->reading_generator;
 }
 
-static PyAsyncMethods basicparseasync_methods = {
-	.am_await = ijson_return_self,
-	.am_aiter = ijson_return_self,
-	.am_anext = basicparseasync_anext
+static PyType_Slot basicparseasync_type_slots[] = {
+	{Py_tp_doc, "Asynchronous iterable yielding (evt,value) tuples"},
+	{Py_tp_init, basicparseasync_init},
+	{Py_tp_dealloc, basicparseasync_dealloc},
+	{Py_am_await, ijson_return_self},
+	{Py_am_aiter, ijson_return_self},
+	{Py_am_anext, basicparseasync_anext},
+	{0, NULL},
 };
 
-PyTypeObject BasicParseAsync_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(BasicParseAsync),
-	.tp_name = "_yajl2.basic_parse_async",
-	.tp_doc = "Asynchronous iterable yielding (evt,value) tuples",
-	.tp_init = (initproc)basicparseasync_init,
-	.tp_dealloc = (destructor)basicparseasync_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_as_async = &basicparseasync_methods
+static PyType_Spec BasicParseBasecoro_TypeSpec = {
+	.name = "_yajl2.basic_parse_async",
+	.basicsize = sizeof(BasicParseAsync),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = basicparseasync_type_slots,
 };
+
+PyObject* create_basic_parse_async_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &BasicParseBasecoro_TypeSpec, NULL);
+}

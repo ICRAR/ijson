@@ -57,6 +57,15 @@ int ijson_dispatch_event(PyObject *target, PyObject *event)
 	return res;
 }
 
+static PyObject *get_type_name(PyObject *type)
+{
+#if PY_VERSION_HEX >= 0x030B0000
+	return PyType_GetName((PyTypeObject *)type);
+#else
+	return PyObject_GetAttrString(type, "__name__");
+#endif
+}
+
 PyObject* ijson_return_self(PyObject *self)
 {
 	Py_INCREF(self);
@@ -144,31 +153,38 @@ PyMODINIT_FUNC PyInit__yajl2(void)
 	return PyModuleDef_Init(&moduledef);
 }
 
+static PyTypeObject *add_heap_type(PyObject *(type_creation_func)(PyObject *), PyObject *mod)
+{
+	PyObject *type = type_creation_func(mod);
+	N_N(type);
+	PyObject *name = get_type_name(type);
+	N_N(name);
+	int res = PyObject_SetAttr(mod, name, type);
+	Py_DECREF(name);
+	Py_DECREF(type);
+	N_M1(res);
+	return (PyTypeObject *)type;
+}
+
 static int _yajl2_mod_exec(PyObject *m)
 {
-#define ADD_TYPE(name, type) \
-	{ \
-		type.tp_new = PyType_GenericNew; \
-		M1_M1(PyType_Ready(&type)); \
-		Py_INCREF(&type); \
-		PyModule_AddObject(m, name, (PyObject *)&type); \
-	}
-	ADD_TYPE("basic_parse_basecoro", BasicParseBasecoro_Type);
-	ADD_TYPE("basic_parse", BasicParseGen_Type);
-	ADD_TYPE("parse_basecoro", ParseBasecoro_Type);
-	ADD_TYPE("parse", ParseGen_Type);
-	ADD_TYPE("kvitems_basecoro", KVItemsBasecoro_Type);
-	ADD_TYPE("kvitems", KVItemsGen_Type);
-	ADD_TYPE("items_basecoro", ItemsBasecoro_Type);
-	ADD_TYPE("items", ItemsGen_Type);
-	ADD_TYPE("_async_reading_iterator", AsyncReadingGeneratorType);
-	ADD_TYPE("basic_parse_async", BasicParseAsync_Type);
-	ADD_TYPE("parse_async", ParseAsync_Type);
-	ADD_TYPE("kvitems_async", KVItemsAsync_Type);
-	ADD_TYPE("items_async", ItemsAsync_Type);
-
 	yajl2_state *state;
 	M1_N(state = get_state(m));
+
+	M1_N(state->BasicParseBaseCoro_Type = add_heap_type(create_basic_parse_basecoro_type, m));
+	M1_N(state->BasicParseGen_Type = add_heap_type(create_basic_parse_gen_type, m));
+	M1_N(state->BasicParseAsync_Type = add_heap_type(create_basic_parse_async_type, m));
+	M1_N(state->ParseBaseCoro_Type = add_heap_type(create_parse_basecoro_type, m));
+	M1_N(state->ParseGen_Type = add_heap_type(create_parse_gen_type, m));
+	M1_N(state->ParseAsync_Type = add_heap_type(create_parse_async_type, m));
+	M1_N(state->KVItemsBaseCoro_Type = add_heap_type(create_kvitems_basecoro_type, m));
+	M1_N(state->KVItemsGen_Type = add_heap_type(create_kvitems_gen_type, m));
+	M1_N(state->KVItemsAsync_Type = add_heap_type(create_kvitems_async_type, m));
+	M1_N(state->ItemsBaseCoro_Type = add_heap_type(create_items_basecoro_type, m));
+	M1_N(state->ItemsGen_Type = add_heap_type(create_items_gen_type, m));
+	M1_N(state->ItemsAsync_Type = add_heap_type(create_items_async_type, m));
+	M1_N(state->AsyncReadingGeneratorType = add_heap_type(create_async_reading_generator_type, m));
+
 	M1_N(state->dot = PyUnicode_FromString("."));
 	M1_N(state->item = PyUnicode_FromString("item"));
 	M1_N(state->dotitem = PyUnicode_FromString(".item"));

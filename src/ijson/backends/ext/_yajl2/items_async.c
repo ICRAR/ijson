@@ -31,13 +31,15 @@ static int itemsasync_init(ItemsAsync *self, PyObject *args, PyObject *kwargs)
 {
 	PyObject *reading_args = PySequence_GetSlice(args, 0, 2);
 	PyObject *items_args = PySequence_GetSlice(args, 2, 4);
+	yajl2_state *state;
+	M1_N(state = get_state_from_imported_module());
 	pipeline_node coro_pipeline[] = {
-		{&ItemsBasecoro_Type, items_args, NULL},
-		{&ParseBasecoro_Type, NULL, NULL},
-		{&BasicParseBasecoro_Type, NULL, kwargs},
+		{state->ItemsBaseCoro_Type, items_args, NULL},
+		{state->ParseBaseCoro_Type, NULL, NULL},
+		{state->BasicParseBaseCoro_Type, NULL, kwargs},
 		{NULL}
 	};
-	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)&AsyncReadingGeneratorType, reading_args));
+	M1_N(self->reading_generator = (async_reading_generator *)PyObject_CallObject((PyObject *)state->AsyncReadingGeneratorType, reading_args));
 	int ret = async_reading_generator_add_coro(self->reading_generator, coro_pipeline);
 	Py_DECREF(items_args);
 	Py_DECREF(reading_args);
@@ -56,19 +58,24 @@ static PyObject *itemsasync_anext(PyObject *self)
 	return (PyObject *)gen->reading_generator;
 }
 
-static PyAsyncMethods itemsasync_methods = {
-	.am_await = ijson_return_self,
-	.am_aiter = ijson_return_self,
-	.am_anext = itemsasync_anext
+static PyType_Slot itemsasync_type_slots[] = {
+	{Py_tp_doc, "Asynchronous iterable yielding fully-built items"},
+	{Py_tp_init, itemsasync_init},
+	{Py_tp_dealloc, itemsasync_dealloc},
+	{Py_am_await, ijson_return_self},
+	{Py_am_aiter, ijson_return_self},
+	{Py_am_anext, itemsasync_anext},
+	{0, NULL},
 };
 
-PyTypeObject ItemsAsync_Type = {
-	PyVarObject_HEAD_INIT(NULL, 0)
-	.tp_basicsize = sizeof(ItemsAsync),
-	.tp_name = "_yajl2._items_async",
-	.tp_doc = "Asynchronous iterable yielding fully-built items",
-	.tp_init = (initproc)itemsasync_init,
-	.tp_dealloc = (destructor)itemsasync_dealloc,
-	.tp_flags = Py_TPFLAGS_DEFAULT,
-	.tp_as_async = &itemsasync_methods
+static PyType_Spec ItemsAsync_TypeSpec = {
+	.name = "_yajl2.items_async",
+	.basicsize = sizeof(ItemsAsync),
+	.flags = Py_TPFLAGS_DEFAULT,
+	.slots = itemsasync_type_slots,
 };
+
+PyObject* create_items_async_type(PyObject *module)
+{
+	return PyType_FromModuleAndSpec(module, &ItemsAsync_TypeSpec, NULL);
+}

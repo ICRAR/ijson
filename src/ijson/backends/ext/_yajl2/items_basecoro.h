@@ -27,16 +27,6 @@ typedef struct {
 } ItemsBasecoro;
 
 /**
- * items_basecoro coroutine object type
- */
-extern PyTypeObject ItemsBasecoro_Type;
-
-/**
- * Utility function to check if an object is an items_basecoro coroutine or not
- */
-#define ItemsBasecoro_Check(o) (Py_TYPE(o) == &ItemsBasecoro_Type)
-
-/**
  * The implementation of the items_basecoro.send() method accepting an unpacked
  * event
  * @param self An items_basecoro coroutine
@@ -46,5 +36,10 @@ extern PyTypeObject ItemsBasecoro_Type;
  * @return None, or NULL in case of an error
  */
 PyObject* items_basecoro_send_impl(PyObject *self, PyObject *path, PyObject *event, PyObject *value);
+
+/**
+ * Create and return a new items_basecoro type for the given module.
+ */
+PyObject* create_items_basecoro_type(PyObject *module);
 
 #endif // ITEMS_BASECORO_H
