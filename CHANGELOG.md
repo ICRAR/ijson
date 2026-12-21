@@ -2,6 +2,12 @@
 
 ## Development
 
+* The `yajl2_c` backend now stops reading an event handed to `parse()`,
+  `items()` or `kvitems()` at the first value past the two or three it expects,
+  like Python's own unpacking does, and releases that value. It used to read the
+  event to exhaustion and drop its reference to every extra value, so a single
+  over-long event kept all of them alive for the life of the process, and an
+  event backed by an unbounded iterable never returned.
 * Fixed an `Event loop is closed` error when running async benchmarks
   with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key

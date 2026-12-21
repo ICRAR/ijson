@@ -63,26 +63,30 @@ int ijson_unpack(PyObject *o, Py_ssize_t expected, ...)
 	PyObject *iter = PyObject_GetIter(o);
 	if (!iter) {
 		PyErr_Format(PyExc_TypeError, "cannot unpack non-iterable %s object", Py_TYPE(o)->tp_name);
+		va_end(args);
 		return -1;
 	}
 	Py_ssize_t count = 0;
-	for (PyObject *o; (o = PyIter_Next(iter)); count++) {
-		if (count >= expected) {
-			continue;
+	for (PyObject *item; (item = PyIter_Next(iter)); count++) {
+		if (count == expected) {
+			// Stop at the first extra value, like CPython's own unpacking,
+			// instead of draining the iterable and dropping what it hands out
+			Py_DECREF(item);
+			Py_DECREF(iter);
+			va_end(args);
+			PyErr_Format(PyExc_ValueError, "too many values to unpack (expected %zd)", expected);
+			return -1;
 		}
 		PyObject **target = va_arg(args, PyObject **);
-		*target = o;
+		*target = item;
 	}
 	Py_DECREF(iter);
+	va_end(args);
 	if (PyErr_Occurred()) {
 		return -1;
 	}
-	if (count > expected) {
-		PyErr_Format(PyExc_ValueError, "too many values to unpack (excepted %d, got %zd)", expected, count);
-		return -1;
-	}
-	else if (count < expected) {
-		PyErr_Format(PyExc_ValueError, "not enough values to unpack (excepted %d, got %zd)", expected, count);
+	if (count < expected) {
+		PyErr_Format(PyExc_ValueError, "not enough values to unpack (expected %zd, got %zd)", expected, count);
 		return -1;
 	}
 	return 0;
