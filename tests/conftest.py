@@ -115,6 +115,7 @@ def pytest_addoption(parser):
     group = parser.getgroup("Memory leak tests")
     group.addoption("--memleaks", action="store_true", help="include memory leak tests")
     group.addoption("--memleaks-only", action="store_true", help="run ONLY memory leak tests")
+    group.addoption("--memleaks-iters", type=int, help="Iterations used bymemory leak detection tests", default=100000)
 
 def pytest_collection_modifyitems(config, items):
     if config.option.memleaks_only:

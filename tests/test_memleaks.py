@@ -34,6 +34,10 @@ def _repeat(n, f, *args, exhaust=False, **kwargs):
         if exhaust:
             _exhaust(obj)
 
+@pytest.fixture(name="n")
+def n_fixture(request):
+    return request.config.getoption("--memleaks-iters")
+
 
 @pytest.fixture(autouse=True)
 def _memory_leak_detection():
@@ -50,9 +54,7 @@ def _memory_leak_detection():
     assert (memusage_end - memusage_start) / memusage_start <= THRESHOLD
 
 
-
 @pytest.mark.parametrize("exhaust", (True, False))
-@pytest.mark.parametrize("n", (100000,))
 @pytest.mark.parametrize("function",
     [
         pytest.param(construction, id=name) for name, construction in
@@ -69,8 +71,6 @@ def test_generator(backend, function, n, exhaust):
     """Tests that running parse doesn't leak"""
     _repeat(n, function, backend, exhaust=exhaust)
 
-
-@pytest.mark.parametrize("n", (100000,))
 @pytest.mark.parametrize("invalid_construction",
     [
         pytest.param(construction, id=name) for name, construction in
@@ -90,7 +90,6 @@ def test_erroneous_generator_construction(backend, invalid_construction, n):
     _repeat(n, erroneous_generator_construction)
 
 
-@pytest.mark.parametrize("n", (100000,))
 @pytest.mark.parametrize("invalid_construction",
     [
         pytest.param(construction, id=name) for name, construction in
@@ -109,7 +108,6 @@ def test_erroneous_async_construction(backend, n ,invalid_construction):
     _repeat(n, erroneous_async_construction)
 
 
-@pytest.mark.parametrize("n", (100000,))
 def test_async_gen_on_failed_basic_parse(backend, n):
     """Tests that basic_parse_gen doesn't leak after a failure during parsing."""
 
@@ -136,7 +134,6 @@ class _BadReader:
         return not_bytes_at_all
 
 
-@pytest.mark.parametrize("n", (100000,))
 def test_reader_returning_objects_that_dont_expose_memory(backend, n):
     """Checks for no memleaks when read() returns not bytes-like objects."""
 
@@ -150,7 +147,6 @@ def test_reader_returning_objects_that_dont_expose_memory(backend, n):
     _repeat(n, use_bad_reader)
 
 
-@pytest.mark.parametrize("n", (100000,))
 def test_async_reader_returning_objects_that_dont_expose_memory(backend, n):
     """Checks for no memleaks when an async read() returns not bytes-like objects."""
 
