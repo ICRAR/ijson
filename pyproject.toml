@@ -60,7 +60,8 @@ deps = ["-r test-requirements.txt"]
 [tool.tox.env.memleaks]
 description = "Run memory leak tests"
 labels = ["memleaks"]
-commands = [["pytest", "-v", "--memleaks-only"]]
+commands = [["pytest", "-v", "--memleaks-only", { replace = "posargs", extend = true }]]
+parallel_show_output = true
 
 [tool.tox.env.benchmark]
 description = "Run benchmark"
