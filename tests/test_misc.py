@@ -108,6 +108,35 @@ class TestMisc:
         assert JSON_EVENTS == get_all(backend.basic_parse_async, JSON, buf_size=16)
         assert refcount == sys.getrefcount(code)
 
+    @pytest.mark.parametrize("routine, args, nvalues", [
+        ("parse", (), 2),
+        ("items", ("",), 3),
+        ("kvitems", ("",), 3),
+    ])
+    def test_yajl2_c_too_long_event_is_rejected_at_the_first_extra_value(self, routine, args, nvalues):
+        """Check that an event with too many values is neither drained nor retained."""
+        backend = _get_yajl2_c_backend_or_skip()
+
+        class Extra:
+            pass
+
+        extra = Extra()
+        extra_ref = weakref.ref(extra)
+        pulled = []
+
+        def too_long_event():
+            for i in range(nvalues + 100):
+                pulled.append(i)
+                yield None if i < nvalues else extra
+
+        with pytest.raises(ValueError, match="too many values"):
+            next(getattr(backend, routine)([too_long_event()], *args))
+
+        assert len(pulled) == nvalues + 1
+        del extra
+        gc.collect()
+        assert extra_ref() is None
+
     @pytest.mark.skipif(ctypes.sizeof(ctypes.c_size_t) == ctypes.sizeof(ctypes.c_uint),
                         reason="size_t and unsigned int are the same width on this platform")
     @pytest.mark.parametrize("field", ["number", "string", "map_key"])
