@@ -255,6 +255,10 @@ In fact in ijson version 3.0
 this was the only way to access
 the ``asyncio`` support.
 
+Automatic async dispatch inspects the ``read`` method for coroutine flags.
+For a regular method that returns an awaitable, use an explicit
+``*_async`` function.
+
 
 Intercepting events
 -------------------
@@ -414,7 +418,12 @@ to give users more fine-grained control over certain operations:
 - The ``items`` and ``kvitems`` functions, and all their variants,
   have an optional ``map_type`` argument (defaults to ``dict``)
   used to construct objects from the JSON stream.
-  This should be a dict-like type supporting item assignment.
+  Pass a truthy, zero-argument factory for a dict-like object
+  that supports assigning any decoded value to a string key.
+  In a typed custom map, annotate the value accepted by ``__setitem__``
+  as ``object``.
+  Backends using the Python object builder replace a falsey factory with
+  ``dict``, so the declared custom result type assumes a truthy factory.
 
 
 Events
