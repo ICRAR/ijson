@@ -95,6 +95,19 @@ def test_user_events_member_without_value(backend):
     assert [('name', 'x'), ('password', None), ('id', 1)] == list(backend.kvitems(events, ''))
 
 
+def test_user_events_last_member_without_value(backend):
+    """
+    The last member of an object can have its value events filtered out too
+    -- the python-level kvitems used to raise IndexError on it.
+    """
+    json = b'{"name": "x", "password": "secret"}'
+    events = (
+        (path, event, value) for path, event, value in backend.parse(json)
+        if path != 'password'
+    )
+    assert [('name', 'x'), ('password', None)] == list(backend.kvitems(events, ''))
+
+
 @pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"),
                     reason="no int max str digits limit")
 def test_kvitems_int_exceeding_max_str_digits(adaptor):
