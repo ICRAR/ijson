@@ -7,7 +7,7 @@ _Scalar = None | bool | _Number | str
 _JSONValue = _Scalar | list["_JSONValue"] | dict[str, "_JSONValue"]
 
 class _Map(Protocol):
-    def __setitem__(self, key: str, value: Any, /) -> None: ...
+    def __setitem__(self, key: str, value: object, /) -> None: ...
 
 _MapT = TypeVar("_MapT", bound=_Map)
 _MapFactory = Callable[[], _MapT]

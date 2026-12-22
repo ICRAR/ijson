@@ -211,17 +211,6 @@ class _ItemsCoro(Protocol):
         self,
         target: _Sink[_JSONValue | _MappedValue[_MapT]],
         prefix: str,
-        map_type: type[_MapT] | None,
-        *,
-        allow_comments: bool = False,
-        multiple_values: bool = False,
-        use_float: bool = False,
-    ) -> _PushParser: ...
-    @overload
-    def __call__(
-        self,
-        target: _Sink[_JSONValue | _MappedValue[_MapT]],
-        prefix: str,
         map_type: _MapFactoryProtocol[_MapT] | None,
         *,
         allow_comments: bool = False,
@@ -325,17 +314,6 @@ class _KVItemsCoro(Protocol):
         target: _Sink[tuple[str, _MappedValue[_MapT]]],
         prefix: str,
         map_type: _MapFactoryProtocol[_MapT],
-        *,
-        allow_comments: bool = False,
-        multiple_values: bool = False,
-        use_float: bool = False,
-    ) -> _PushParser: ...
-    @overload
-    def __call__(
-        self,
-        target: _Sink[tuple[str, _JSONValue | _MappedValue[_MapT]]],
-        prefix: str,
-        map_type: type[_MapT] | None,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
