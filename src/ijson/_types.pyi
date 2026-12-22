@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from decimal import Decimal
 from typing import Any, Literal, Protocol, TypeVar
 
@@ -11,6 +11,12 @@ class _Map(Protocol):
 
 _MapT = TypeVar("_MapT", bound=_Map)
 _MapFactory = Callable[[], _MapT]
+_MapT_co = TypeVar("_MapT_co", bound=_Map, covariant=True)
+
+# A callable protocol preserves factory inference when the sink is also typed.
+class _MapFactoryProtocol(Protocol[_MapT_co]):
+    def __call__(self) -> _MapT_co: ...
+
 _MappedValue = _Scalar | _MapT | list["_MappedValue[_MapT]"]
 
 _StructureEvent = Literal["null", "start_map", "end_map", "start_array", "end_array"]
@@ -35,6 +41,13 @@ class _Reader(Protocol):
 
 class _AsyncReader(Protocol):
     def read(self, size: int, /) -> Awaitable[str | bytes]: ...
+
+class _AwaitableGenerator(Awaitable[str | bytes], Protocol):
+    def __next__(self) -> object: ...
+
+# Auto-detection handles native and generator-based coroutine functions.
+class _CoroutineReader(Protocol):
+    def read(self, size: int, /) -> Coroutine[Any, Any, str | bytes] | _AwaitableGenerator: ...
 
 _SyncSource = str | bytes | _Reader
 

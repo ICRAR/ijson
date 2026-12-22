@@ -4,8 +4,10 @@ from typing import Protocol, overload
 from ._types import (
     _AsyncReader,
     _BasicEvent,
+    _CoroutineReader,
     _JSONValue,
     _MapFactory,
+    _MapFactoryProtocol,
     _MappedValue,
     _MapT,
     _ParseEvent,
@@ -19,7 +21,7 @@ class _BasicParse(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
@@ -63,7 +65,7 @@ class _Parse(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
@@ -107,7 +109,7 @@ class _Items(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         prefix: str,
         map_type: None = None,
         buf_size: int = 65536,
@@ -119,15 +121,15 @@ class _Items(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> AsyncIterator[_JSONValue | _MappedValue[_MapT]]: ...
+    ) -> AsyncIterator[_MappedValue[_MapT]]: ...
     @overload
     def __call__(
         self,
@@ -145,13 +147,13 @@ class _Items(Protocol):
         self,
         source: _SyncSource | Iterable[_ParseEvent],
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> Iterator[_JSONValue | _MappedValue[_MapT]]: ...
+    ) -> Iterator[_MappedValue[_MapT]]: ...
 
 class _ItemsAsync(Protocol):
     @overload
@@ -173,13 +175,13 @@ class _ItemsAsync(Protocol):
         file: _AsyncReader,
         /,
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         *,
         buf_size: int = 65536,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> AsyncIterator[_JSONValue | _MappedValue[_MapT]]: ...
+    ) -> AsyncIterator[_MappedValue[_MapT]]: ...
 
 class _ItemsCoro(Protocol):
     @overload
@@ -196,9 +198,31 @@ class _ItemsCoro(Protocol):
     @overload
     def __call__(
         self,
+        target: _Sink[_MappedValue[_MapT]],
+        prefix: str,
+        map_type: _MapFactoryProtocol[_MapT],
+        *,
+        allow_comments: bool = False,
+        multiple_values: bool = False,
+        use_float: bool = False,
+    ) -> _PushParser: ...
+    @overload
+    def __call__(
+        self,
         target: _Sink[_JSONValue | _MappedValue[_MapT]],
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: type[_MapT] | None,
+        *,
+        allow_comments: bool = False,
+        multiple_values: bool = False,
+        use_float: bool = False,
+    ) -> _PushParser: ...
+    @overload
+    def __call__(
+        self,
+        target: _Sink[_JSONValue | _MappedValue[_MapT]],
+        prefix: str,
+        map_type: _MapFactoryProtocol[_MapT] | None,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
@@ -209,7 +233,7 @@ class _KVItems(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         prefix: str,
         map_type: None = None,
         buf_size: int = 65536,
@@ -221,15 +245,15 @@ class _KVItems(Protocol):
     @overload
     def __call__(
         self,
-        source: _AsyncReader,
+        source: _CoroutineReader,
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> AsyncIterator[tuple[str, _JSONValue | _MappedValue[_MapT]]]: ...
+    ) -> AsyncIterator[tuple[str, _MappedValue[_MapT]]]: ...
     @overload
     def __call__(
         self,
@@ -247,13 +271,13 @@ class _KVItems(Protocol):
         self,
         source: _SyncSource | Iterable[_ParseEvent],
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         buf_size: int = 65536,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> Iterator[tuple[str, _JSONValue | _MappedValue[_MapT]]]: ...
+    ) -> Iterator[tuple[str, _MappedValue[_MapT]]]: ...
 
 class _KVItemsAsync(Protocol):
     @overload
@@ -275,13 +299,13 @@ class _KVItemsAsync(Protocol):
         file: _AsyncReader,
         /,
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: _MapFactory[_MapT],
         *,
         buf_size: int = 65536,
         allow_comments: bool = False,
         multiple_values: bool = False,
         use_float: bool = False,
-    ) -> AsyncIterator[tuple[str, _JSONValue | _MappedValue[_MapT]]]: ...
+    ) -> AsyncIterator[tuple[str, _MappedValue[_MapT]]]: ...
 
 class _KVItemsCoro(Protocol):
     @overload
@@ -298,9 +322,31 @@ class _KVItemsCoro(Protocol):
     @overload
     def __call__(
         self,
+        target: _Sink[tuple[str, _MappedValue[_MapT]]],
+        prefix: str,
+        map_type: _MapFactoryProtocol[_MapT],
+        *,
+        allow_comments: bool = False,
+        multiple_values: bool = False,
+        use_float: bool = False,
+    ) -> _PushParser: ...
+    @overload
+    def __call__(
+        self,
         target: _Sink[tuple[str, _JSONValue | _MappedValue[_MapT]]],
         prefix: str,
-        map_type: _MapFactory[_MapT] | None,
+        map_type: type[_MapT] | None,
+        *,
+        allow_comments: bool = False,
+        multiple_values: bool = False,
+        use_float: bool = False,
+    ) -> _PushParser: ...
+    @overload
+    def __call__(
+        self,
+        target: _Sink[tuple[str, _JSONValue | _MappedValue[_MapT]]],
+        prefix: str,
+        map_type: _MapFactoryProtocol[_MapT] | None,
         *,
         allow_comments: bool = False,
         multiple_values: bool = False,

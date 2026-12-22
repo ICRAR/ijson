@@ -1,11 +1,10 @@
 from collections.abc import Generator, Iterable, Iterator
 from decimal import Decimal
-from typing import Any
+from typing import Any, Generic, TypeVar, overload
 
 from ._types import (
     _BasicEvent,
     _JSONValue,
-    _Map,
     _MapFactory,
     _MappedValue,
     _MapT,
@@ -18,10 +17,15 @@ from ._types import (
 class JSONError(Exception): ...
 class IncompleteJSONError(JSONError): ...
 
-class ObjectBuilder:
-    value: _JSONValue | _MappedValue[_Map]
+_ValueT = TypeVar("_ValueT")
 
-    def __init__(self, map_type: _MapFactory[_Map] | None = None) -> None: ...
+class ObjectBuilder(Generic[_ValueT]):
+    value: _ValueT
+
+    @overload
+    def __init__(self: ObjectBuilder[_JSONValue], map_type: None = None) -> None: ...
+    @overload
+    def __init__(self: ObjectBuilder[_MappedValue[_MapT]], map_type: _MapFactory[_MapT]) -> None: ...
     def event(self, event: str, value: _Scalar) -> None: ...
 
 class BackendCapabilities:
