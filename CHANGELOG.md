@@ -2,6 +2,16 @@
 
 ## Development
 
+* The `yajl2_c`, `yajl2` and `yajl2_cffi` backends no longer silently
+  drop an unterminated string at the end of a document that already
+  holds a complete value (e.g. `b'[1] "ab'`), as the `python` backend
+  already reported it. They now raise `IncompleteJSONError`, including
+  with `multiple_values=True`, where a stream truncated inside its last
+  string value used to lose that value without an error (#210). The
+  `yajl` (v1) backend is unchanged: it stops at the complete value and
+  ignores trailing data, as its
+  `incomplete_json_tokens_detection=False` capability already records.
+
 * Fixed an `Event loop is closed` error when running async benchmarks
   with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key

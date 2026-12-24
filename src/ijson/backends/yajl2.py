@@ -45,7 +45,15 @@ def basic_parse_basecoro(target, allow_comments=False, multiple_values=False,
             if buffer:
                 result = yajl.yajl_parse(handle, buffer, len(buffer))
             else:
-                result = yajl.yajl_complete_parse(handle)
+                # yajl_complete_parse() flushes a pending token with a space,
+                # which is valid string content, so a document ending in an
+                # unterminated string after a complete value (e.g. '[1] "ab')
+                # is silently accepted. A newline is whitespace outside a
+                # string but a raw control character inside one, so feeding
+                # it first reports the unterminated string instead.
+                result = yajl.yajl_parse(handle, b"\n", 1)
+                if result == _yajl2_ctypes_common.YAJL_OK:
+                    result = yajl.yajl_complete_parse(handle)
             pending.raise_if_set()
             if result != _yajl2_ctypes_common.YAJL_OK:
                 error = _yajl2_ctypes_common.yajl_get_error(yajl, handle, buffer)
