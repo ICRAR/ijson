@@ -202,6 +202,17 @@ def test_truncated_utf8_after_value(adaptor):
         _raises_json_error(adaptor, json)
 
 
+def test_unterminated_string_after_value(adaptor):
+    """A document ending in an unterminated string after a complete value
+    is incomplete, not silently truncated."""
+    if not adaptor.backend.capabilities.incomplete_json_tokens_detection:
+        return
+    for json in (b'[1] "ab', b'1 "', b'{"a": 1} "'):
+        _raises_incomplete_json_error(adaptor, json)
+        with pytest.raises(common.IncompleteJSONError):
+            adaptor.basic_parse(json, multiple_values=True)
+
+
 def test_invalid(adaptor):
     for json in INVALID_JSONS:
         if not adaptor.backend.capabilities.incomplete_json_tokens_detection and json == INVALID_JSON_WITH_DANGLING_JUNK:
