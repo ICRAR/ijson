@@ -205,6 +205,9 @@ def test_truncated_utf8_after_value(adaptor):
 def test_unterminated_string_after_value(adaptor):
     """A document ending in an unterminated string after a complete value
     is incomplete, not silently truncated."""
+    # The yajl v1 backend stops at the complete value and ignores any
+    # trailing data (see INVALID_JSON_WITH_DANGLING_JUNK in test_invalid),
+    # so it cannot report this; that is what the capability flag records.
     if not adaptor.backend.capabilities.incomplete_json_tokens_detection:
         return
     for json in (b'[1] "ab', b'1 "', b'{"a": 1} "'):

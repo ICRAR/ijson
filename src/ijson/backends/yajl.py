@@ -45,14 +45,7 @@ def basic_parse_basecoro(target, allow_comments=False, multiple_values=False,
             if buffer:
                 result = yajl.yajl_parse(handle, buffer, len(buffer))
             else:
-                # As in the yajl2 backend, feed a newline before completing
-                # the parse so that a document ending in an unterminated
-                # string after a complete value is reported, not dropped:
-                # a newline is whitespace outside a string but a raw
-                # control character inside one.
-                result = yajl.yajl_parse(handle, b"\n", 1)
-                if result == _yajl2_ctypes_common.YAJL_OK:
-                    result = yajl.yajl_parse_complete(handle)
+                result = yajl.yajl_parse_complete(handle)
             pending.raise_if_set()
             if result == _yajl2_ctypes_common.YAJL_ERROR:
                 error = _yajl2_ctypes_common.yajl_get_error(yajl, handle, buffer)
