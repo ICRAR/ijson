@@ -417,6 +417,33 @@ to give users more fine-grained control over certain operations:
   This should be a dict-like type supporting item assignment.
 
 
+JSON Lines
+==========
+
+For JSON Lines (also called NDJSON), use an empty prefix with
+``multiple_values=True``. The empty prefix selects each top-level value;
+``item`` would select elements inside a top-level array instead.
+
+.. code-block:: pycon
+
+    >>> import io
+    >>> import ijson
+    >>> source = io.BytesIO(b'{"id": 1}\n{"id": 2}\n')
+    >>> for record in ijson.items(source, '', multiple_values=True):
+    ...     print(record['id'])
+    1
+    2
+
+For a disk file, pass a file opened with ``open('events.jsonl', 'rb')``
+instead of ``source``. Process records as they are yielded rather than
+collecting them into a list. Each record is still built in memory, so a
+single large record needs enough memory for that record.
+
+This option accepts multiple JSON values separated by whitespace; it does
+not require each value to occupy exactly one line. The legacy ``yajl``
+backend does not support it (see capabilities_).
+
+
 Events
 ======
 
