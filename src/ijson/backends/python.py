@@ -97,6 +97,12 @@ def Lexer(target):
                             data = ''
                         if not data:
                             raise common.IncompleteJSONError('Incomplete string lexeme')
+                        # drop what is already parsed, or buf grows with the input
+                        if pos:
+                            buf = buf[pos:]
+                            discarded += pos
+                            start -= pos
+                            pos = 0
                         buf += data
                 send((discarded + pos, buf[pos:end + 1]))
                 pos = end + 1
@@ -108,6 +114,10 @@ def Lexer(target):
                         data = ''
                     if not data:
                         break
+                    start = match.start()
+                    buf = buf[start:]
+                    discarded += start
+                    pos = 0
                     buf += data
                     match = LEXEME_RE.search(buf, pos)
                     lexeme = match.group()
