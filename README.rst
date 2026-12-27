@@ -54,21 +54,52 @@ Usage
 All usage example will be using a JSON document describing geographical
 objects:
 
-.. code-block:: json
+.. code-block:: python
+   :class: setup
 
-    {
-      "earth": {
-        "europe": [
-          {"name": "Paris", "type": "city", "info": { ... }},
-          {"name": "Thames", "type": "river", "info": { ... }},
-          // ...
-        ],
-        "america": [
-          {"name": "Texas", "type": "state", "info": { ... }},
-          // ...
-        ]
-      }
-    }
+   JSON = b"""
+   {
+     "earth": {
+       "europe": [
+         {"name": "Paris", "type": "city"},
+         {"name": "Thames", "type": "river"},
+         {"name": "Berlin", "type": "city"}
+       ],
+       "america": [
+         {"name": "Texas", "type": "state"}
+       ]
+     }
+   }
+   """
+
+Some examples use a web server, which serves the same content:
+
+.. code-block:: python
+   :class: setup
+
+   import threading
+   from http.server import BaseHTTPRequestHandler, HTTPServer
+
+   class StaticJSONHandler(BaseHTTPRequestHandler):
+       def do_GET(self):
+           self.send_response(200)
+           self.send_header("Content-Length", str(len(JSON)))
+           self.end_headers()
+           self.wfile.write(JSON)
+
+
+   server = HTTPServer(("127.0.0.1", 7856), StaticJSONHandler)
+   server_thread = threading.Thread(target=server.serve_forever)
+   server_thread.start()
+
+The server is tear down at the end:
+
+.. code-block:: python
+   :class: teardown
+
+   server.shutdown()
+   server_thread.join()
+
 
 
 High-level interfaces
@@ -91,13 +122,14 @@ Here's how to process all European cities:
 
 .. code-block::  python
 
-    import ijson
+   >>> import ijson
+   >>> objects = ijson.items(JSON, 'earth.europe.item')
+   >>> cities = (o for o in objects if o['type'] == 'city')
+   >>> for city in cities:
+   ...    print(city)
+   {'name': 'Paris', 'type': 'city'}
+   {'name': 'Berlin', 'type': 'city'}
 
-    f = urlopen('http://.../')
-    objects = ijson.items(f, 'earth.europe.item')
-    cities = (o for o in objects if o['type'] == 'city')
-    for city in cities:
-        do_something_with(city)
 
 For how to build a prefix see the prefix_ section below.
 
@@ -107,13 +139,14 @@ In that case one can use the ``kvitems`` function instead:
 
 .. code-block::  python
 
-    import ijson
-
-    f = urlopen('http://.../')
-    european_places = ijson.kvitems(f, 'earth.europe.item')
-    names = (v for k, v in european_places if k == 'name')
-    for name in names:
-        do_something_with(name)
+   >>> import ijson
+   >>> european_places = ijson.kvitems(JSON, 'earth.europe.item')
+   >>> names = (v for k, v in european_places if k == 'name')
+   >>> for name in names:
+   ...    print(name)
+   Paris
+   Thames
+   Berlin
 
 
 Lower-level interfaces
@@ -126,19 +159,24 @@ This is achieved using the ``parse`` function:
 
 .. code-block::  python
 
-    import ijson
+   >>> import ijson
+   >>> import io
 
-    parser = ijson.parse(urlopen('http://.../'))
-    stream.write('<geo>')
-    for prefix, event, value in parser:
-        if (prefix, event) == ('earth', 'map_key'):
-            stream.write('<%s>' % value)
-            continent = value
-        elif prefix.endswith('.name'):
-            stream.write('<object name="%s"/>' % value)
-        elif (prefix, event) == ('earth.%s' % continent, 'end_map'):
-            stream.write('</%s>' % continent)
-    stream.write('</geo>')
+   >>> stream = io.StringIO()
+   >>> parser = ijson.parse(JSON)
+   >>> _ = stream.write('<geo>')
+   >>> continent = None
+   >>> for prefix, event, value in parser:
+   ...     if (prefix, event) == ('earth', 'map_key'):
+   ...         _ = stream.write(f'<{value}>')
+   ...         continent = value
+   ...     elif prefix.endswith('.name'):
+   ...         _ = stream.write(f'<object name="{value}"/>')
+   ...     elif (prefix, event) == (f'earth.{continent}', 'end_map'):
+   ...         _ = stream.write(f'</{continent}>')
+   >>> _ = stream.write('</geo>')
+   >>> stream.getvalue()
+   '<geo><europe><object name="Paris"/><object name="Thames"/><object name="Berlin"/><america><object name="Texas"/></geo>'
 
 Even more bare-bones is the ability to react on individual events
 without even calculating a prefix
@@ -146,11 +184,10 @@ using the ``basic_parse`` function:
 
 .. code-block:: python
 
-    import ijson
-
-    events = ijson.basic_parse(urlopen('http://.../'))
-    num_names = sum(1 for event, value in events
-                    if event == 'map_key' and value == 'name')
+   >>> import ijson
+   >>> events = ijson.basic_parse(JSON)
+   >>> sum(1 for event, value in events if event == 'map_key' and value == 'name')
+   4
 
 
 Command line
@@ -236,15 +273,19 @@ In other words, something like this:
 
 .. code-block:: python
 
-   import asyncio
-   import ijson
+   >>> import asyncio
+   >>> import ijson
 
-   async def run():
-      f = await async_urlopen('http://..../')
-      async for object in ijson.items(f, 'earth.europe.item'):
-         if object['type'] == 'city':
-            do_something_with(city)
-   asyncio.run(run())
+   >>> async def run():
+   ...    stream = asyncio.StreamReader()
+   ...    stream.feed_data(JSON)
+   ...    stream.feed_eof()
+   ...    async for object in ijson.items(stream, 'earth.europe.item'):
+   ...       if object['type'] == 'city':
+   ...          print(object)
+   >>> asyncio.run(run())
+   {'name': 'Paris', 'type': 'city'}
+   {'name': 'Berlin', 'type': 'city'}
 
 An explicit set of ``*_async`` functions also exists
 offering the same functionality,
@@ -281,16 +322,19 @@ before full item parsing:
 
 .. code-block:: python
 
-  import io
-  import ijson
+   >>> import ijson
+   >>> import io
 
-  parse_events = ijson.parse(io.BytesIO(b'["skip", {"a": 1}, {"b": 2}, {"c": 3}]'))
-  while True:
-      prefix, event, value = next(parse_events)
-      if value == "skip":
-          break
-  for obj in ijson.items(parse_events, 'item'):
-      print(obj)
+   >>> parse_events = ijson.parse(io.BytesIO(b'["skip", {"a": 1}, {"b": 2}, {"c": 3}]'))
+   >>> while True:
+   ...     prefix, event, value = next(parse_events)
+   ...     if value == "skip":
+   ...         break
+   >>> for obj in ijson.items(parse_events, 'item'):
+   ...     print(obj)
+   {'a': 1}
+   {'b': 2}
+   {'c': 3}
 
 
 Note that this interception
@@ -324,21 +368,24 @@ instead of letting the library do it:
 
 .. code-block:: python
 
-   import ijson
+   >>> import functools
+   >>> import ijson
+   >>> import io
 
-   @ijson.coroutine
-   def print_cities():
-      while True:
-         obj = (yield)
-         if obj['type'] != 'city':
-            continue
-         print(obj)
+   >>> @ijson.coroutine
+   ... def print_cities():
+   ...    while True:
+   ...       obj = (yield)
+   ...       if obj['type'] != 'state':
+   ...          continue
+   ...       print(obj['name'])
 
-   coro = ijson.items_coro(print_cities(), 'earth.europe.item')
-   f = urlopen('http://.../')
-   for chunk in iter(functools.partial(f.read, buf_size)):
-      coro.send(chunk)
-   coro.close()
+   >>> coro = ijson.items_coro(print_cities(), 'earth.america.item')
+   >>> f = io.BytesIO(JSON)
+   >>> for chunk in iter(functools.partial(f.read, 4), b''):
+   ...    coro.send(chunk)
+   Texas
+   >>> coro.close()
 
 All four ijson iterators
 have a ``*_coro`` counterpart
@@ -357,17 +404,24 @@ like this:
 
 .. code-block:: python
 
-   import ijson
+   >>> import functools
+   >>> import ijson
+   >>> import io
 
-   events = ijson.sendable_list()
-   coro = ijson.items_coro(events, 'earth.europe.item')
-   f = urlopen('http://.../')
-   for chunk in iter(functools.partial(f.read, buf_size)):
-      coro.send(chunk)
-      process_accumulated_events(events)
-      del events[:]
-   coro.close()
-   process_accumulated_events(events)
+   >>> events = ijson.sendable_list()
+   >>> coro = ijson.items_coro(events, 'earth.europe.item')
+   >>> f = io.BytesIO(JSON)
+   >>> for chunk in iter(functools.partial(f.read, 20), b''):
+   ...    coro.send(chunk)
+   ...    if events:
+   ...       print(events)
+   ...    del events[:]
+   [{'name': 'Paris', 'type': 'city'}]
+   [{'name': 'Thames', 'type': 'river'}]
+   [{'name': 'Berlin', 'type': 'city'}]
+   >>> coro.close()
+   >>> if events:
+   ...     print(events)
 
 
 Options
@@ -483,10 +537,10 @@ library:
 
 .. code-block::  python
 
-    import ijson.backends.yajl2_cffi as ijson
+   >>> import ijson.backends.python as ijson
 
-    for item in ijson.items(...):
-        # ...
+   >>> for key, value in ijson.kvitems(JSON, "earth"):
+   ...     pass
 
 Importing the top level library as ``import ijson``
 uses the first available backend in the same order of the list above,
@@ -499,9 +553,10 @@ to get a specific backend based on a name:
 
 .. code-block:: python
 
-    backend = ijson.get_backend('yajl2_c')
-    for item in backend.items(...):
-        # ...
+   >>> import ijson
+   >>> backend = ijson.get_backend('yajl2_c')
+   >>> for item in backend.items(JSON, ''):
+   ...     pass
 
 
 Capabilities
@@ -639,16 +694,18 @@ FAQ
 
    .. code-block:: python
 
-      import requests
-      import ijson
+      >>> import requests
+      >>> import ijson
 
-      with requests.get('https://..', stream=True) as resp:
-          resp.raise_for_status()
-          f = ijson.from_iter(resp.iter_content(chunk_size=64*1024))
-          objects = ijson.items(f, 'earth.europe.item')
-          cities = (o for o in objects if o['type'] == 'city')
-          for city in cities:
-            do_something_with(city)
+      >>> with requests.get('http://127.0.0.1:7856', stream=True) as resp:
+      ...     resp.raise_for_status()
+      ...     f = ijson.from_iter(resp.iter_content(chunk_size=64*1024))
+      ...     objects = ijson.items(f, 'earth.europe.item')
+      ...     cities = (o for o in objects if o['type'] == 'city')
+      ...     for city in cities:
+      ...       print(city)
+      {'name': 'Paris', 'type': 'city'}
+      {'name': 'Berlin', 'type': 'city'}
 
    You can also pass ``Response.raw`` directly (it's a file-like object),
    but using ``iter_content`` is preferred because ``requests`` will transparently
@@ -659,17 +716,23 @@ FAQ
 
    .. code-block:: python
 
-      import httpx
-      import ijson
+      >>> import asyncio
+      >>> import httpx
+      >>> import ijson
 
-      async with httpx.AsyncClient() as client:
-          async with client.stream('GET', 'https://..') as resp:
-              resp.raise_for_status()
-              f = ijson.from_iter(resp.aiter_bytes())
-              objects = ijson.items(f, 'earth.europe.item')
-              cities = (o async for o in objects if o['type'] == 'city')
-              async for city in cities:
-                do_something_with(city)
+      >>> async def run():
+      ...     async with httpx.AsyncClient() as client:
+      ...         async with client.stream('GET', 'http://127.0.0.1:7856') as resp:
+      ...             resp.raise_for_status()
+      ...             f = ijson.from_iter(resp.aiter_bytes())
+      ...             objects = ijson.items(f, 'earth.europe.item')
+      ...             cities = (o async for o in objects if o['type'] == 'city')
+      ...             async for city in cities:
+      ...                 print(city)
+      >>> asyncio.run(run())
+      {'name': 'Paris', 'type': 'city'}
+      {'name': 'Berlin', 'type': 'city'}
+
 
 
 Acknowledgements
