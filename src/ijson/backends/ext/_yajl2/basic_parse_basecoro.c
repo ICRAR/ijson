@@ -149,7 +149,16 @@ PyObject* ijson_yajl_parse(BasicParseBasecoro *coro, char *buffer, size_t length
 	yajl_handle handle = coro->h;
 	yajl_status status;
 	if (length == 0) {
-		status = yajl_complete_parse(handle);
+		/* yajl_complete_parse() flushes a pending token by feeding it a
+		 * space, but a space is valid string content, so a document ending
+		 * in an unterminated string after a complete value (e.g. '[1] "ab')
+		 * is silently accepted. Feed a newline first: it is whitespace
+		 * outside a string, but a raw control character inside one, so an
+		 * unterminated string is reported instead of dropped. */
+		status = yajl_parse(handle, (const unsigned char *) "\n", 1);
+		if (status == yajl_status_ok) {
+			status = yajl_complete_parse(handle);
+		}
 	}
 	else {
 		status = yajl_parse(handle, (unsigned char *)buffer, length);
