@@ -73,10 +73,11 @@ commands = [["{env_python}", "-m", "ijson.benchmark", { replace = "posargs", ext
 passenv = ["IJSON_BACKEND"]
 parallel_show_output = true
 
-[tool.tox.env.readme]
+[tool.tox.env.convert_readme_to_html]
 description = "Converts README.rst to HTML"
 commands = [['rst2html5', "--strict", "README.rst", "--output=readme.html"]]
 dependency_groups = ["docs"]
+skip_install = true
 
 [tool.cibuildwheel]
 before-all = "bash -c 'cd \"{project}\"; sh .github/tools/install_yajl.sh'"
