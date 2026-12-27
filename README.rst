@@ -453,7 +453,7 @@ to give users more fine-grained control over certain operations:
   (see `the JSON Grammar <https://tools.ietf.org/html/rfc7159#section-2>`_).
   However there are plenty of JSON files out in the wild
   that contain multiple top-level values,
-  often separated by newlines.
+  often separated by newlines (JSON Lines/JSONL or NDJSON).
   By default ijson will fail to process these
   with a ``parse error: trailing garbage`` error
   unless ``multiple_values=True`` is specified.
@@ -685,6 +685,7 @@ FAQ
    This is *usually* caused by JSON data sources
    containing multiple values, and is *usually* solved
    by passing the ``multiple_values=True`` to the ijson function in use.
+   This includes JSON Lines (JSONL) and newline-delimited JSON (NDJSON) input.
    See the options_ section for details.
 
 #. **Q**: How do I use ijson with ``requests`` or ``httpx``
