@@ -79,6 +79,7 @@ def Lexer(target):
             lexeme = match.group()
             if lexeme == '"':
                 pos = match.start()
+                match = None  # it would keep the old buf alive
                 start = pos + 1
                 while True:
                     try:
