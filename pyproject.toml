@@ -28,6 +28,11 @@ dynamic = ["version"]
 
 [dependency-groups]
 docs = ["docutils", "Pygments"]
+docs-tests = [
+    "httpx",
+    "requests",
+    {include-group = "docs"},
+]
 
 [project.urls]
 "Homepage" = "https://github.com/ICRAR/ijson"
@@ -78,6 +83,12 @@ description = "Converts README.rst to HTML"
 commands = [['rst2html5', "--strict", "README.rst", "--output=readme.html"]]
 dependency_groups = ["docs"]
 skip_install = true
+
+[tool.tox.env.run_examples_from_readme]
+description = "Runs code examples from README.rst"
+commands = [['{env_python}', "scripts/run_doctests_on_rst.py", "README.rst"]]
+passenv = ["IJSON_BACKEND"]
+dependency_groups = ["docs-tests"]
 
 [tool.cibuildwheel]
 before-all = "bash -c 'cd \"{project}\"; sh .github/tools/install_yajl.sh'"
