@@ -26,6 +26,9 @@ classifiers = [
 requires-python = ">=3.10"
 dynamic = ["version"]
 
+[dependency-groups]
+docs = ["docutils", "Pygments"]
+
 [project.urls]
 "Homepage" = "https://github.com/ICRAR/ijson"
 
@@ -73,7 +76,7 @@ parallel_show_output = true
 [tool.tox.env.readme]
 description = "Converts README.rst to HTML"
 commands = [['rst2html5', "--strict", "README.rst", "--output=readme.html"]]
-deps = ["docutils", "Pygments"]
+dependency_groups = ["docs"]
 
 [tool.cibuildwheel]
 before-all = "bash -c 'cd \"{project}\"; sh .github/tools/install_yajl.sh'"
