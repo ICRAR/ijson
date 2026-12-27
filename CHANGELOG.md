@@ -82,6 +82,15 @@
   means end of file, but an empty chunk doesn't mean the iterable is
   exhausted, so documents split with one in them were silently truncated
   or reported as incomplete.
+* The `yajl2_c` backend no longer retains a reference per event while parsing.
+  Its internal send and parse helpers return a new reference that most callers
+  dropped, and `start_map` took an extra reference to the `None` it pushes on
+  the path, so one reference was stranded per event and per map. Most of them
+  were references to `None`, which only leaks on Python before 3.12, but the
+  coroutine entry points (`basic_parse_coro()`, `parse_coro()`, `items_coro()`
+  and `kvitems_coro()`) stranded whatever the target's `send()` returned, so
+  parsing a large document through a target that returns an object retained
+  that object once per event.
 * The `yajl2` ctypes backend no longer truncates the length of a string,
   map key or number token of 2^32 bytes or more. It declared the length
   yajl hands those callbacks as an `unsigned int`, which is yajl 1's type;

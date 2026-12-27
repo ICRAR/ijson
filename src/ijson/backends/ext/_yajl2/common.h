@@ -44,7 +44,9 @@
 			Z_M1(PyList_Append(target_send, event)); \
 		} \
 		else { \
-			Z_N( PyObject_CallFunctionObjArgs(target_send, event, NULL) ); \
+			PyObject *send_result = PyObject_CallFunctionObjArgs(target_send, event, NULL); \
+			Z_N(send_result); \
+			Py_DECREF(send_result); \
 		} \
 	}
 

@@ -79,6 +79,7 @@ PyObject *reading_generator_next(reading_generator_t *self)
 			if (!send_res) {
 				pending_exception_catch(&self->exc);
 			}
+			Py_XDECREF(send_res);
 		}
 		else {
 			// read_func is "readinto"
@@ -103,6 +104,7 @@ PyObject *reading_generator_next(reading_generator_t *self)
 			if (!send_res) {
 				pending_exception_catch(&self->exc);
 			}
+			Py_XDECREF(send_res);
 		}
 		nevents = PyList_Size(events);
 

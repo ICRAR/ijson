@@ -108,6 +108,54 @@ class TestMisc:
         assert JSON_EVENTS == get_all(backend.basic_parse_async, JSON, buf_size=16)
         assert refcount == sys.getrefcount(code)
 
+    @pytest.mark.skipif(sys.implementation.name != "cpython",
+                        reason="deterministic refcounting is CPython-only")
+    @pytest.mark.parametrize("routine_name, args", [
+        ("basic_parse_coro", ()),
+        ("parse_coro", ()),
+        ("items_coro", ("docs.item",)),
+        ("kvitems_coro", ("docs.item",)),
+    ])
+    def test_yajl2_c_coro_releases_result_of_target_send(self, routine_name, args):
+        """Check that the value a target's send() returns is released.
+
+        Coroutines hand their results over with a plain call, so whatever
+        comes back is a new reference this backend owns."""
+        backend = _get_yajl2_c_backend_or_skip()
+
+        sent_back = object()
+
+        class Target:
+            def send(self, _event):
+                return sent_back
+
+        coro = getattr(backend, routine_name)(Target(), *args)
+        refcount = sys.getrefcount(sent_back)
+        coro.send(JSON)
+        coro.close()
+        assert refcount == sys.getrefcount(sent_back)
+
+    @pytest.mark.skipif(sys.implementation.name != "cpython",
+                        reason="deterministic refcounting is CPython-only")
+    def test_yajl2_c_parse_doesnt_retain_a_reference_per_event(self):
+        """Check that parsing retains no reference to None per event.
+
+        The internal send helpers return None, and start_map pushes None on
+        the path as a placeholder. None isn't immortal before 3.12, so an
+        unreleased reference to it is a real leak there."""
+        backend = _get_yajl2_c_backend_or_skip()
+        n_maps = 1000
+        doc = b'[' + b','.join(b'{"a": 0}' for _ in range(n_maps)) + b']'
+
+        gc.collect()
+        refcount = sys.getrefcount(None)
+        assert 4 * n_maps + 2 == len(list(backend.parse(io.BytesIO(doc))))
+        gc.collect()
+
+        # a leak here is proportional to the document, so allow for the few
+        # references the interpreter itself moves around
+        assert sys.getrefcount(None) - refcount < n_maps // 10
+
     @pytest.mark.skipif(ctypes.sizeof(ctypes.c_size_t) == ctypes.sizeof(ctypes.c_uint),
                         reason="size_t and unsigned int are the same width on this platform")
     @pytest.mark.parametrize("field", ["number", "string", "map_key"])
