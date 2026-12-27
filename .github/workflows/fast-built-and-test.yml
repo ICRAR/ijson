@@ -64,5 +64,33 @@ jobs:
           IJSON_TESTS_EXPECTED_BACKENDS: ${{ runner.os == 'macOS' && 'yajl2_c yajl2 python' || '' }}
         run: pytest -vv
 
-      - name: Run doctests
-        run: pytest --doctest-modules --doctest-ignore-import-errors src
+  doctests:
+    name: Run documentation tests
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python_version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Yajl via apt (Ubuntu x86-64)
+        run: sudo apt install libyajl-dev
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        name: Install Python
+        with:
+          activate-environment: true
+          python-version: ${{ matrix.python_version }}
+
+      - name: Run doctests from source code
+        run: uv run --with pytest pytest --doctest-modules --doctest-ignore-import-errors src
+
+      - name: Run doctests from README.rst
+        run: |
+          for backend in yajl2_c yajl2 yajl2_cffi python; do
+              IJSON_BACKEND=$backend uv run --with tox-uv tox -e run_examples_from_readme
+          done
+
+      - name: Convert README.rst to HTML
+        run: uv run --with tox-uv tox -e convert_readme_to_html
