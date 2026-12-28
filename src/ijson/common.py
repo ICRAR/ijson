@@ -68,29 +68,34 @@ def parse_basecoro(target):
       ('', 'end_map', None)
 
     '''
-    # Each level keeps the full prefix of the level above it with its own name
-    # appended, so an event's prefix is the top of the stack rather than a join
-    # of every name in it, which grew with the nesting depth on every event.
-    path = ['']
+    # Only the current prefix is retained. For each open container the
+    # stack holds the length of that container's own prefix, so moving
+    # to the next map key or leaving a container truncates the current
+    # prefix instead of keeping a full copy of it per level. Memory
+    # therefore stays linear in the nesting depth.
+    path = []
+    prefix = ''
+    pending = None
     while True:
-        event, value = yield
+        event, value = (yield)
         if event == 'map_key':
-            prefix = path[-2]
-            path[-1] = (prefix + '.' + value) if len(path) > 2 else (prefix + value)
-        elif event == 'start_map':
-            prefix = path[-1]
-            path.append(None)
-        elif event == 'end_map':
-            path.pop()
-            prefix = path[-1]
-        elif event == 'start_array':
-            prefix = path[-1]
-            path.append((prefix + '.item') if len(path) > 1 else 'item')
-        elif event == 'end_array':
-            path.pop()
-            prefix = path[-1]
-        else: # any scalar value
-            prefix = path[-1]
+            # The event carries the containing map's prefix; the key's
+            # own prefix applies from the next event onwards.
+            prefix = prefix[:path[-1]]
+            pending = prefix + ('.' if len(path) > 1 else '') + value
+        elif event in ('start_map', 'start_array'):
+            if pending is not None:
+                prefix, pending = pending, None
+            path.append(len(prefix))
+            if event == 'start_array':
+                event_prefix = prefix
+                prefix += '.item' if len(path) > 1 else 'item'
+                target.send((event_prefix, event, value))
+                continue
+        elif event in ('end_map', 'end_array'):
+            prefix = prefix[:path.pop()]
+        elif pending is not None:
+            prefix, pending = pending, None
         target.send((prefix, event, value))
 
 

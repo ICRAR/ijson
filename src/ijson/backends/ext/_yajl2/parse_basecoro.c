@@ -23,11 +23,7 @@ static int parse_basecoro_init(ParseBasecoro *self, PyObject *args, PyObject *kw
 	M1_N(self->path = PyList_New(0));
 	M1_N(self->module_state = get_state_from_imported_module());
 
-	PyObject *empty;
-	M1_N(empty = PyUnicode_FromString(""));
-	int res = PyList_Append(self->path, empty);
-	Py_DECREF(empty);
-	M1_M1(res);
+	M1_N(self->prefix = PyUnicode_FromString(""));
 
 	return 0;
 }
@@ -35,87 +31,103 @@ static int parse_basecoro_init(ParseBasecoro *self, PyObject *args, PyObject *kw
 static void parse_basecoro_dealloc(ParseBasecoro *self)
 {
 	Py_XDECREF(self->path);
+    Py_XDECREF(self->prefix);
+    Py_XDECREF(self->pending);
 	Py_XDECREF(self->target_send);
 	Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *value)
 {
-	ParseBasecoro *gen = (ParseBasecoro *)self;
-	Py_ssize_t npaths = PyList_GET_SIZE(gen->path);
-	enames_t enames = gen->module_state->enames;
-	PyObject *dot = gen->module_state->dot;
-	PyObject *dotitem = gen->module_state->dotitem;
-	PyObject *item = gen->module_state->item;
+    ParseBasecoro *gen = (ParseBasecoro *)self;
+    Py_ssize_t npaths = PyList_GET_SIZE(gen->path);
+    enames_t enames = gen->module_state->enames;
+    PyObject *dot = gen->module_state->dot;
+    PyObject *dotitem = gen->module_state->dotitem;
+    PyObject *item = gen->module_state->item;
+    PyObject *event_prefix = NULL;
 
-	// Calculate current prefix
-	PyObject *prefix;
-	if (event == enames.end_array_ename || event == enames.end_map_ename) {
-		// pop
-		N_M1(PyList_SetSlice(gen->path, npaths - 1, npaths, NULL));
-		npaths--;
-		prefix = PyList_GET_ITEM(gen->path, npaths - 1);
-	}
-	else if (event == enames.map_key_ename) {
+    /* Only the current prefix is retained, plus the pending prefix of
+       the most recent map key. For each open container the stack holds
+       the length of that container's own prefix, so moving to the next
+       map key or leaving a container truncates the current prefix
+       instead of keeping a full copy of it per level. Memory therefore
+       stays linear in the nesting depth. */
+    if (event == enames.map_key_ename) {
+        /* The event carries the containing map's prefix; the key's own
+           prefix applies from the next event onwards. */
+        Py_ssize_t parent_len = PyLong_AsSsize_t(PyList_GET_ITEM(gen->path, npaths - 1));
+        if (parent_len == -1 && PyErr_Occurred()) return NULL;
+        PyObject *prefix = PyUnicode_Substring(gen->prefix, 0, parent_len);
+        N_N(prefix);
+        Py_DECREF(gen->prefix);
+        gen->prefix = prefix;
+        PyObject *pending = prefix;
+        Py_INCREF(pending);
+        if (npaths > 1) {
+            PyObject *tmp = PyUnicode_Concat(pending, dot);
+            Py_DECREF(pending);
+            N_N(tmp);
+            pending = tmp;
+        }
+        PyObject *tmp = PyUnicode_Concat(pending, value);
+        Py_DECREF(pending);
+        N_N(tmp);
+        Py_XDECREF(gen->pending);
+        gen->pending = tmp;
+        event_prefix = gen->prefix;
+        Py_INCREF(event_prefix);
+    }
+    else if (event == enames.end_array_ename || event == enames.end_map_ename) {
+        Py_ssize_t parent_len = PyLong_AsSsize_t(PyList_GET_ITEM(gen->path, npaths - 1));
+        if (parent_len == -1 && PyErr_Occurred()) return NULL;
+        N_M1(PyList_SetSlice(gen->path, npaths - 1, npaths, NULL));
+        PyObject *prefix = PyUnicode_Substring(gen->prefix, 0, parent_len);
+        N_N(prefix);
+        Py_DECREF(gen->prefix);
+        gen->prefix = prefix;
+        event_prefix = prefix;
+        Py_INCREF(event_prefix);
+    }
+    else {
+        if (gen->pending != NULL) {
+            Py_DECREF(gen->prefix);
+            gen->prefix = gen->pending;
+            gen->pending = NULL;
+        }
+        event_prefix = gen->prefix;
+        Py_INCREF(event_prefix);
+        if (event == enames.start_map_ename || event == enames.start_array_ename) {
+            PyObject *parent_len = PyLong_FromSsize_t(PyUnicode_GET_LENGTH(gen->prefix));
+            if (parent_len == NULL) { Py_DECREF(event_prefix); return NULL; }
+            int res = PyList_Append(gen->path, parent_len);
+            Py_DECREF(parent_len);
+            if (res < 0) { Py_DECREF(event_prefix); return NULL; }
+            if (event == enames.start_array_ename) {
+                PyObject *prefix = PyUnicode_Concat(gen->prefix, npaths ? dotitem : item);
+                if (prefix == NULL) { Py_DECREF(event_prefix); return NULL; }
+                Py_DECREF(gen->prefix);
+                gen->prefix = prefix;
+            }
+        }
+    }
 
-		// last_path = path_stack[-2]
-		// to_append = '.' + value if len(path_stack) > 1 else value
-		// new_path = path_stack[-2] + to_append
-		PyObject *last_path = PyList_GET_ITEM(gen->path, npaths - 2);
-		PyObject *last_path_dot = NULL;
-		if (npaths > 2) {
-			last_path_dot = PyUnicode_Concat(last_path, dot);
-			N_N(last_path_dot);
-			last_path = last_path_dot;
-		}
-		PyObject *new_path = PyUnicode_Concat(last_path, value);
-		N_N(new_path);
-		Py_XDECREF(last_path_dot);
-		PyList_SetItem(gen->path, npaths - 1, new_path);
-
-		prefix = PyList_GET_ITEM(gen->path, npaths - 2);
-	}
-	else {
-		prefix = PyList_GET_ITEM(gen->path, npaths - 1);
-	}
-
-	// If entering a map/array, append name to path
-	if (event == enames.start_array_ename) {
-
-		// to_append = '.item' if len(path_stack) > 1 else 'item'
-		// path_stack.append(path_stack[-1] + to_append)
-		PyObject *last_path = PyList_GET_ITEM(gen->path, npaths - 1);
-		if (npaths > 1) {
-			PyObject *new_path = PyUnicode_Concat(last_path, dotitem);
-			N_N(new_path);
-			N_M1(PyList_Append(gen->path, new_path));
-			Py_DECREF(new_path);
-		}
-		else {
-			N_M1(PyList_Append(gen->path, item));
-		}
-	}
-	else if (event == enames.start_map_ename) {
-		Py_INCREF(Py_None);
-		N_M1(PyList_Append(gen->path, Py_None));
-	}
-
-	if (KVItemsBasecoro_Check(gen->target_send)) {
-		N_N(kvitems_basecoro_send_impl(gen->target_send, prefix, event, value));
-	}
-	else if (ItemsBasecoro_Check(gen->target_send)) {
-		N_N(items_basecoro_send_impl(gen->target_send, prefix, event, value));
-	}
-	else {
-		PyObject *res;
-		N_N(res = PyTuple_Pack(3, prefix, event, value));
-		int dispatch_res = ijson_dispatch_event(gen->target_send, res);
-		Py_DECREF(res);
-		N_M1(dispatch_res);
-	}
-	Py_RETURN_NONE;
+    if (KVItemsBasecoro_Check(gen->target_send)) {
+        N_N(kvitems_basecoro_send_impl(gen->target_send, event_prefix, event, value));
+    }
+    else if (ItemsBasecoro_Check(gen->target_send)) {
+        N_N(items_basecoro_send_impl(gen->target_send, event_prefix, event, value));
+    }
+    else {
+        PyObject *res;
+        N_N(res = PyTuple_Pack(3, event_prefix, event, value));
+        int dispatch_res = ijson_dispatch_event(gen->target_send, res);
+        Py_DECREF(res);
+        N_M1(dispatch_res);
+    }
+    Py_DECREF(event_prefix);
+    Py_RETURN_NONE;
 }
-
 static PyObject* parse_basecoro_send(PyObject *self, PyObject *tuple)
 {
 	PyObject *event = NULL;

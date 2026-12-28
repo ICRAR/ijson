@@ -22,7 +22,9 @@
 typedef struct {
     PyObject_HEAD
     PyObject *target_send;
-    PyObject *path;
+    PyObject *path; /* parent prefix lengths, one per open container */
+    PyObject *prefix; /* the current prefix, the only one retained */
+    PyObject *pending; /* prefix of the most recent map key */
     yajl2_state *module_state;
 } ParseBasecoro;
 
