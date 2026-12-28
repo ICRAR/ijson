@@ -60,19 +60,21 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
         if (parent_len == -1 && PyErr_Occurred()) return NULL;
         PyObject *prefix = PyUnicode_Substring(gen->prefix, 0, parent_len);
         N_N(prefix);
-        Py_DECREF(gen->prefix);
-        gen->prefix = prefix;
+        /* Build the pending prefix before committing either field, so an
+           allocation failure leaves the previous state intact. */
         PyObject *pending = prefix;
         Py_INCREF(pending);
         if (npaths > 1) {
             PyObject *tmp = PyUnicode_Concat(pending, dot);
             Py_DECREF(pending);
-            N_N(tmp);
+            if (tmp == NULL) { Py_DECREF(prefix); return NULL; }
             pending = tmp;
         }
         PyObject *tmp = PyUnicode_Concat(pending, value);
         Py_DECREF(pending);
-        N_N(tmp);
+        if (tmp == NULL) { Py_DECREF(prefix); return NULL; }
+        Py_DECREF(gen->prefix);
+        gen->prefix = prefix;
         Py_XDECREF(gen->pending);
         gen->pending = tmp;
         event_prefix = gen->prefix;
@@ -81,9 +83,12 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
     else if (event == enames.end_array_ename || event == enames.end_map_ename) {
         Py_ssize_t parent_len = PyLong_AsSsize_t(PyList_GET_ITEM(gen->path, npaths - 1));
         if (parent_len == -1 && PyErr_Occurred()) return NULL;
-        N_M1(PyList_SetSlice(gen->path, npaths - 1, npaths, NULL));
         PyObject *prefix = PyUnicode_Substring(gen->prefix, 0, parent_len);
         N_N(prefix);
+        if (PyList_SetSlice(gen->path, npaths - 1, npaths, NULL) < 0) {
+            Py_DECREF(prefix);
+            return NULL;
+        }
         Py_DECREF(gen->prefix);
         gen->prefix = prefix;
         event_prefix = prefix;
@@ -100,32 +105,50 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
         if (event == enames.start_map_ename || event == enames.start_array_ename) {
             PyObject *parent_len = PyLong_FromSsize_t(PyUnicode_GET_LENGTH(gen->prefix));
             if (parent_len == NULL) { Py_DECREF(event_prefix); return NULL; }
+            /* Build the array prefix before pushing the stack entry, so an
+               allocation failure leaves the previous state intact. */
+            PyObject *prefix = NULL;
+            if (event == enames.start_array_ename) {
+                prefix = PyUnicode_Concat(gen->prefix, npaths ? dotitem : item);
+                if (prefix == NULL) {
+                    Py_DECREF(parent_len);
+                    Py_DECREF(event_prefix);
+                    return NULL;
+                }
+            }
             int res = PyList_Append(gen->path, parent_len);
             Py_DECREF(parent_len);
-            if (res < 0) { Py_DECREF(event_prefix); return NULL; }
-            if (event == enames.start_array_ename) {
-                PyObject *prefix = PyUnicode_Concat(gen->prefix, npaths ? dotitem : item);
-                if (prefix == NULL) { Py_DECREF(event_prefix); return NULL; }
+            if (res < 0) {
+                Py_XDECREF(prefix);
+                Py_DECREF(event_prefix);
+                return NULL;
+            }
+            if (prefix != NULL) {
                 Py_DECREF(gen->prefix);
                 gen->prefix = prefix;
             }
         }
     }
 
+    PyObject *result;
     if (KVItemsBasecoro_Check(gen->target_send)) {
-        N_N(kvitems_basecoro_send_impl(gen->target_send, event_prefix, event, value));
+        result = kvitems_basecoro_send_impl(gen->target_send, event_prefix, event, value);
     }
     else if (ItemsBasecoro_Check(gen->target_send)) {
-        N_N(items_basecoro_send_impl(gen->target_send, event_prefix, event, value));
+        result = items_basecoro_send_impl(gen->target_send, event_prefix, event, value);
     }
     else {
         PyObject *res;
-        N_N(res = PyTuple_Pack(3, event_prefix, event, value));
-        int dispatch_res = ijson_dispatch_event(gen->target_send, res);
-        Py_DECREF(res);
-        N_M1(dispatch_res);
+            res = PyTuple_Pack(3, event_prefix, event, value);
+            if (res == NULL) { Py_DECREF(event_prefix); return NULL; }
+            int dispatch_res = ijson_dispatch_event(gen->target_send, res);
+            Py_DECREF(res);
+            if (dispatch_res == -1) { Py_DECREF(event_prefix); return NULL; }
+            result = Py_None; Py_INCREF(result);
     }
     Py_DECREF(event_prefix);
+    if (result == NULL) return NULL;
+    Py_DECREF(result);
     Py_RETURN_NONE;
 }
 static PyObject* parse_basecoro_send(PyObject *self, PyObject *tuple)
