@@ -96,15 +96,19 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
 		}
 	}
 	else if (event == enames.start_map_ename) {
-		Py_INCREF(Py_None);
+		// PyList_Append takes its own reference to the placeholder
 		N_M1(PyList_Append(gen->path, Py_None));
 	}
 
 	if (KVItemsBasecoro_Check(gen->target_send)) {
-		N_N(kvitems_basecoro_send_impl(gen->target_send, prefix, event, value));
+		PyObject *res;
+		N_N(res = kvitems_basecoro_send_impl(gen->target_send, prefix, event, value));
+		Py_DECREF(res);
 	}
 	else if (ItemsBasecoro_Check(gen->target_send)) {
-		N_N(items_basecoro_send_impl(gen->target_send, prefix, event, value));
+		PyObject *res;
+		N_N(res = items_basecoro_send_impl(gen->target_send, prefix, event, value));
+		Py_DECREF(res);
 	}
 	else {
 		PyObject *res;

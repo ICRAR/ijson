@@ -29,6 +29,7 @@ int add_event_and_value(void *ctx, PyObject *evt_name, PyObject *val) {
 		PyObject *res = parse_basecoro_send_impl(target_send, evt_name, val);
 		Py_DECREF(val);
 		Z_N(res);
+		Py_DECREF(res);
 		return 1;
 	}
 	PyObject *tuple;
@@ -250,6 +251,7 @@ static PyObject* basic_parse_basecoro_send(PyObject *self, PyObject *arg)
 	if (ret != NULL && bufview.len == 0) {
 		// This was the last one, let's end now
 		PyErr_SetNone(PyExc_StopIteration);
+		Py_DECREF(ret);
 		ret = NULL;
 	}
 	PyBuffer_Release(&bufview);
@@ -259,8 +261,7 @@ static PyObject* basic_parse_basecoro_send(PyObject *self, PyObject *arg)
 static PyObject* basic_parse_basecoro_close(PyObject *self, PyObject *args)
 {
 	BasicParseBasecoro *gen = (BasicParseBasecoro *)self;
-	N_N(ijson_yajl_parse(gen, NULL, 0));
-	Py_RETURN_NONE;
+	return ijson_yajl_parse(gen, NULL, 0);
 }
 
 static PyMethodDef basic_parse_basecoro_methods[] = {
