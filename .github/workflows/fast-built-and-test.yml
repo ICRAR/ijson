@@ -57,7 +57,7 @@ jobs:
       - name: Install test dependencies
         # On riscv64, use the newest cffi with a RISE wheel instead of
         # building a newer PyPI sdist, which needs libffi headers
-        run: uv pip install -r test-requirements.txt ${{ matrix.os == 'ubuntu-24.04-riscv' && '--only-binary cffi' || '' }}
+        run: uv sync --group tests ${{ matrix.os == 'ubuntu-24.04-riscv' && '--only-binary cffi' || '' }}
 
       - name: Run unittests
         env:

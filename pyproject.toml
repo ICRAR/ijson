@@ -27,6 +27,16 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 
 [dependency-groups]
+dev = [
+    {include-group = "tests"}
+]
+tests = [
+    # Keep cffi away from 3.13+ until it gainst free-threaded wheels
+    # otherwise the CI pipeline gets too complex
+    # Also avoid 3.10 since it's EOL, and no wheels are found for RISCV
+    "cffi;python_version>'3.10' and python_version<'3.13'",
+    "pytest",
+]
 docs = ["docutils", "Pygments"]
 docs-tests = [
     "httpx",
@@ -63,7 +73,7 @@ labels = ["test"]
 # YAJL_DLL can be used to manually point to a yajl installation
 passenv = ["YAJL_DLL", "IJSON_TESTS_EXPECTED_BACKENDS"]
 commands = [["pytest", "-v"]]
-deps = ["-r test-requirements.txt"]
+dependency_groups = ["tests"]
 
 [tool.tox.env.memleaks]
 description = "Run memory leak tests"
@@ -92,8 +102,7 @@ dependency_groups = ["docs-tests"]
 
 [tool.cibuildwheel]
 before-all = "bash -c 'cd \"{project}\"; sh .github/tools/install_yajl.sh'"
-# uv-created venvs don't ship pip
-before-test = "uv pip install -r test-requirements.txt"
+before-test = "uv sync --active --group tests"
 build-frontend = "build[uv]"
 build-verbosity = 1
 enable = [

@@ -36,10 +36,10 @@ jobs:
       - name: Build ijson
         env:
           IJSON_EMBED_YAJL: ${{ matrix.os != 'ubuntu-latest' && '1' || '0' }}
-        run: uv pip install .
+        run: uv sync --no-dev -v
 
       - name: Install test dependencies
-        run: uv pip install -r test-requirements.txt
+        run: uv sync --group tests
 
       - name: Run memory leak tests
         run: pytest --memleaks-only -v
