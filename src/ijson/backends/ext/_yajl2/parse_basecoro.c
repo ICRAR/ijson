@@ -109,8 +109,9 @@ PyObject* parse_basecoro_send_impl(PyObject *self, PyObject *event, PyObject *va
 	else {
 		PyObject *res;
 		N_N(res = PyTuple_Pack(3, prefix, event, value));
-		CORO_SEND(gen->target_send, res);
+		int dispatch_res = ijson_dispatch_event(gen->target_send, res);
 		Py_DECREF(res);
+		N_M1(dispatch_res);
 	}
 	Py_RETURN_NONE;
 }

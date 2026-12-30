@@ -91,8 +91,9 @@ PyObject* kvitems_basecoro_send_impl(PyObject *self, PyObject *path, PyObject *e
 		N_N(tuple = PyTuple_Pack(2, retkey, retval));
 		Py_XDECREF(retkey);
 		Py_XDECREF(retval);
-		CORO_SEND(coro->target_send, tuple);
+		int res = ijson_dispatch_event(coro->target_send, tuple);
 		Py_DECREF(tuple);
+		N_M1(res);
 	}
 
 	Py_RETURN_NONE;

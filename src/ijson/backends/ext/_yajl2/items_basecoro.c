@@ -52,8 +52,9 @@ PyObject* items_basecoro_send_impl(PyObject *self, PyObject *path, PyObject *eve
 		}
 		else {
 			PyObject *retval = builder_value(&coro->builder);
-			CORO_SEND(coro->target_send, retval);
+			int res =ijson_dispatch_event(coro->target_send, retval);
 			Py_DECREF(retval);
+			N_M1(res);
 			N_M1(builder_reset(&coro->builder));
 		}
 	}
@@ -66,7 +67,7 @@ PyObject* items_basecoro_send_impl(PyObject *self, PyObject *path, PyObject *eve
 				N_M1(builder_event(&coro->builder, enames, event, value));
 			}
 			else {
-				CORO_SEND(coro->target_send, value);
+				N_M1(ijson_dispatch_event(coro->target_send, value));
 			}
 		}
 	}

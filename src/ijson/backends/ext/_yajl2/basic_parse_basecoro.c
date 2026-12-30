@@ -36,9 +36,9 @@ int add_event_and_value(void *ctx, PyObject *evt_name, PyObject *val) {
 	Py_INCREF(evt_name); // this is an element of our module state's enames member
 	PyTuple_SET_ITEM(tuple, 0, evt_name);
 	PyTuple_SET_ITEM(tuple, 1, val);
-	CORO_SEND(target_send, tuple);
+	int res = ijson_dispatch_event(target_send, tuple);
 	Py_DECREF(tuple);
-	return 1;
+	return res == -1 ? 0 : 1;
 }
 
 static int null(void * ctx) {
