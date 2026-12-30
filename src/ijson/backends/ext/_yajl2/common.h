@@ -48,6 +48,9 @@
 		} \
 	}
 
+/* Dispatches sevent to target, returns -1 in case of failure */
+int ijson_dispatch_event(PyObject *target, PyObject *event);
+
 /* Common function used by __iter__ method in coroutines/generators */
 PyObject* ijson_return_self(PyObject *self);
 

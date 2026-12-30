@@ -45,6 +45,18 @@ static PyModuleDef_Slot yajl2_slots[] = {
 	{0, NULL},
 };
 
+int ijson_dispatch_event(PyObject *target, PyObject *event)
+{
+	int res = 0;
+	if (PyList_Check(target)) {
+		res = PyList_Append(target, event);
+	}
+	else if (PyObject_CallFunctionObjArgs(target, event, NULL) == NULL) {
+		res = -1;
+	}
+	return res;
+}
+
 PyObject* ijson_return_self(PyObject *self)
 {
 	Py_INCREF(self);
