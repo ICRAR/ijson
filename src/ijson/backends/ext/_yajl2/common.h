@@ -38,16 +38,6 @@
 #define X_LZ(stmt, X) RETURN_X_IF_COND(stmt,    X, < 0)
 #define X_N(stmt, X)  RETURN_X_IF_COND(stmt,    X, == NULL)
 
-#define CORO_SEND(target_send, event) \
-	{ \
-		if (PyList_Check(target_send)) { \
-			Z_M1(PyList_Append(target_send, event)); \
-		} \
-		else { \
-			Z_N( PyObject_CallFunctionObjArgs(target_send, event, NULL) ); \
-		} \
-	}
-
 /* Dispatches sevent to target, returns -1 in case of failure */
 int ijson_dispatch_event(PyObject *target, PyObject *event);
 
