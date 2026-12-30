@@ -101,9 +101,27 @@ static int number(void * ctx, const char *numberVal, size_t numberLen) {
 	return add_event_and_value(ctx, get_enames(ctx).number_ename, val);
 }
 
+/*
+ * yajl decodes \u escapes itself, and an unpaired surrogate escape comes back
+ * as the utf-8 encoding of the surrogate, which python refuses to decode. Turn
+ * that into a JSONError so it reaches users like any other parsing problem.
+ */
+static void decode_error_to_json_error(void *ctx)
+{
+	if (!PyErr_ExceptionMatches(PyExc_UnicodeDecodeError)) {
+		return;
+	}
+	PyErr_Clear();
+	PyErr_SetString(((yajl_parse_context *)ctx)->module_state->JSONError,
+	                "string is not valid utf-8 (unpaired surrogate escape?)");
+}
+
 static int string_cb(void * ctx, const unsigned char *stringVal, size_t stringLen) {
-	PyObject *val;
-	Z_N(val = PyUnicode_FromStringAndSize((const char *)stringVal, stringLen))
+	PyObject *val = PyUnicode_FromStringAndSize((const char *)stringVal, stringLen);
+	if (val == NULL) {
+		decode_error_to_json_error(ctx);
+		return 0;
+	}
 	return add_event_and_value(ctx, get_enames(ctx).string_ename, val);
 }
 
@@ -113,8 +131,11 @@ static int start_map(void *ctx) {
 }
 
 static int map_key(void *ctx, const unsigned char *key, size_t stringLen) {
-	PyObject *val;
-	Z_N(val = PyUnicode_FromStringAndSize((const char *)key, stringLen))
+	PyObject *val = PyUnicode_FromStringAndSize((const char *)key, stringLen);
+	if (val == NULL) {
+		decode_error_to_json_error(ctx);
+		return 0;
+	}
 	return add_event_and_value(ctx, get_enames(ctx).map_key_ename, val);
 }
 

@@ -2,6 +2,12 @@
 
 ## Development
 
+* The `yajl2_c`, `yajl2_cffi`, `yajl2` and `yajl` backends now raise a
+  `JSONError` for a string or map key holding an unpaired surrogate escape
+  (e.g., `["\udfff"]`). `yajl` decodes `\u` escapes itself and hands the
+  surrogate over as its utf-8 encoding, which python refuses to decode, so a
+  `UnicodeDecodeError` used to reach the caller for a document that is itself
+  valid utf-8.
 * Fixed an `Event loop is closed` error when running async benchmarks
   with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key
