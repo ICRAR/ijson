@@ -244,7 +244,7 @@ def main():
     parser.add_argument('-c', '--coro', action='store_true',
         dest='run_coro', help='Benchmark coroutine methods')
     parser.add_argument('-a', '--async', action='store_true',
-        dest='run_async', help='Benchmark asyncio-enabled methods')
+        dest='run_async', help='Benchmark asyncio-enabled methods on built-in inputs only')
     parser.add_argument('-p', '--prefix', help='Prefix (used with -M items|kvitems)', default='')
 
     args = parser.parse_args()
@@ -255,6 +255,9 @@ def main():
         msg += '\n'.join(' - %s' % name for name in _benchmarks)
         print(msg)
         return
+
+    if args.run_async and args.inputs:
+        parser.error('--async only supports built-in benchmarks. Omit --async to benchmark files.')
 
     print("#mbytes, method, test_case, backend, time_min, time_avg, time_median, time_max, mb_per_sec_min, mb_per_sec_avg, mb_per_sec_median, mb_per_sec_max")
     if args.inputs:
