@@ -53,6 +53,19 @@ def test_async_iterations():
     """Check that multiple iterations work correctly when testing the async functions."""
     _do_test_benchmark(extra_args=['-a', '-I', '2', '-b', 'long_list'], expected_case='long_list')
 
+def test_async_input_file(tmp_path):
+    """Reject file inputs before printing any async benchmark results."""
+    path = tmp_path / 'input.json'
+    path.write_bytes(JSON)
+    result = subprocess.run(
+        [sys.executable, '-m', 'ijson.benchmark', '--async', str(path)],
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert b'--async only supports built-in benchmarks' in result.stderr
+    assert result.stdout == b''
+
 def test_input_files():
     fd, fname = tempfile.mkstemp()
     os.write(fd, JSON)

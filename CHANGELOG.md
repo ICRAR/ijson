@@ -2,6 +2,9 @@
 
 ## Development
 
+* `python -m ijson.benchmark` now reports a usage error when `--async`
+  is combined with input files. Previously it tried to await a synchronous
+  file read and raised `TypeError`.
 * Fixed an `Event loop is closed` error when running async benchmarks
   with more than one iteration (`python -m ijson.benchmark -a -I 2`).
 * The `yajl2_c` backend now gives an array under a top-level `""` key
