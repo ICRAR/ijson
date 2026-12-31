@@ -243,9 +243,7 @@ def parse_value(target, multivalue, use_float):
                     raise common.JSONError('Invalid JSON number: %s' % (symbol,))
                 try:
                     number = to_number(symbol)
-                    if number == inf or number == neg_inf:
-                        raise common.JSONError("float overflow: %s" % (symbol,))
-                except:
+                except Exception:
                     if 'true'.startswith(symbol) or 'false'.startswith(symbol) or 'null'.startswith(symbol):
                         raise common.IncompleteJSONError('Incomplete JSON content')
                     # a well-formed integer that int() still refused is one
@@ -255,6 +253,8 @@ def parse_value(target, multivalue, use_float):
                         raise
                     raise UnexpectedSymbol(symbol, pos)
                 else:
+                    if number == inf or number == neg_inf:
+                        raise common.JSONError("float overflow: %s" % (symbol,))
                     send(('number', number))
                     pop()
 

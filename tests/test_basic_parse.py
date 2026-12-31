@@ -106,6 +106,17 @@ def test_max_double(adaptor, json):
     _raises_json_error(adaptor, json, use_float=True)
 
 
+@pytest.mark.parametrize("json", (b'1e400', b'-1e400', b'[1e400]'))
+def test_max_double_python_backend_message(adaptor, json):
+    """The python backend reports float overflow as such, not as an
+    unexpected symbol: the lexeme is a valid JSON number, it just cannot
+    be represented as a float."""
+    if adaptor.backend.backend_name != 'python':
+        pytest.skip('python backend only')
+    with pytest.raises(common.JSONError, match='float overflow'):
+        adaptor.basic_parse(json, use_float=True)
+
+
 @pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"),
                     reason="no int max str digits limit")
 def test_int_exceeding_max_str_digits(adaptor):
