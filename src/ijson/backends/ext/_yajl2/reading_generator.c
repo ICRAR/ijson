@@ -59,6 +59,14 @@ PyObject *reading_generator_next(reading_generator_t *self)
 	PyObject *events = self->events;
 	Py_ssize_t nevents = PyList_Size(events);
 	BasicParseBasecoro *basic_parse_basecoro = (BasicParseBasecoro *)self->coro;
+
+	// Events from the chunk being parsed might be available already, in which case
+	// ijson_yajl_parse isn't called and can't reject reentrant calls for us
+	if (basic_parse_basecoro->parsing) {
+		PyErr_SetString(PyExc_ValueError, "generator already executing");
+		return NULL;
+	}
+
 	while (nevents == 0 && !pending_exception_is_set(&self->exc)) {
 
 		/* Read data and pass it down to the co-routine */
