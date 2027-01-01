@@ -31,6 +31,7 @@ typedef struct {
     PyObject_HEAD
     yajl_handle h;
     yajl_parse_context ctx;
+    int parsing; // set while yajl is parsing with our handle
 } BasicParseBasecoro;
 
 /**
@@ -44,7 +45,9 @@ extern PyTypeObject BasicParseBasecoro_Type;
 #define BasicParseBasecoro_Check(o) (Py_TYPE(o) == &BasicParseBasecoro_Type)
 
 /**
- * yajl parsing routine wrapper that turns yajl errors into exceptions
+ * yajl parsing routine wrapper that turns yajl errors into exceptions.
+ * yajl is not reentrant, so calls made while the coroutine is already parsing
+ * (i.e., from code invoked by one of yajl's callbacks) fail with a ValueError.
  */
 PyObject* ijson_yajl_parse(BasicParseBasecoro *coro, char *buffer, size_t length);
 

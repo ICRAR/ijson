@@ -99,6 +99,18 @@ def _test_item_iteration_validity(backend, file_type):
         for expected_item in expected_items:
             assert expected_item == next(iterable)
 
+def test_map_type_cannot_advance_its_generator(backend):
+    """
+    map_type is called while parsing, so it can't ask for the next item --
+    yajl2_c used to reenter yajl, which isn't reentrant.
+    """
+    def map_type():
+        return next(items)
+
+    items = backend.items_gen(io.BytesIO(b'[{}, {}]'), 'item', map_type=map_type)
+    with pytest.raises(ValueError, match="already executing"):
+        next(items)
+
 
 COMMON_DATA = b'''
     {

@@ -235,3 +235,43 @@ def test_multiple_values(adaptor):
         adaptor.basic_parse(multiple_json, multiple_values=False)
     result = adaptor.basic_parse(multiple_json, multiple_values=True)
     assert JSON_EVENTS + JSON_EVENTS + JSON_EVENTS == result
+
+
+@pytest.mark.parametrize("reenter", (
+    pytest.param(lambda coro: coro.send(b' '), id="send"),
+    pytest.param(lambda coro: coro.close(), id="close"),
+))
+@pytest.mark.parametrize("json, event", (
+    (b'[]', 'end_array'),
+    (b'{}', 'end_map'),
+    (b'[1]', 'number'),
+))
+def test_coro_is_not_reentrant(backend, json, event, reenter):
+    """
+    A coroutine can't be used by the target it's sending an event to --
+    yajl2_c used to reenter yajl, which isn't reentrant.
+    """
+    class ReentrantTarget:
+        def send(self, evt):
+            if evt[0] == event:
+                reenter(coro)
+
+    coro = backend.basic_parse_coro(ReentrantTarget())
+    with pytest.raises(ValueError, match="already executing"):
+        coro.send(json)
+
+
+def test_coro_works_after_reentrant_call(backend):
+    """A rejected reentrant call doesn't disturb the ongoing parsing"""
+    events = []
+
+    class ReentrantTarget:
+        def send(self, evt):
+            events.append(evt)
+            with pytest.raises(ValueError, match="already executing"):
+                coro.send(b' ')
+
+    coro = backend.basic_parse_coro(ReentrantTarget())
+    coro.send(ARRAY_JSON)
+    coro.close()
+    assert ARRAY_JSON_EVENTS == events

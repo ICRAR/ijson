@@ -146,14 +146,23 @@ static yajl_callbacks float_callbacks = {
 
 PyObject* ijson_yajl_parse(BasicParseBasecoro *coro, char *buffer, size_t length)
 {
+	// yajl is not reentrant, but its callbacks run arbitrary code (the target's
+	// send(), map_type, etc.) that can end up here again for the same handle
+	if (coro->parsing) {
+		PyErr_SetString(PyExc_ValueError, "generator already executing");
+		return NULL;
+	}
+
 	yajl_handle handle = coro->h;
 	yajl_status status;
+	coro->parsing = 1;
 	if (length == 0) {
 		status = yajl_complete_parse(handle);
 	}
 	else {
 		status = yajl_parse(handle, (unsigned char *)buffer, length);
 	}
+	coro->parsing = 0;
 	if (status != yajl_status_ok) {
 		// An actual problem with the JSON data (otherwise a user error)
 		if (status != yajl_status_client_canceled) {
@@ -190,6 +199,7 @@ static int basic_parse_basecoro_init(BasicParseBasecoro *self, PyObject *args, P
 	PyObject *target_send = NULL;
 
 	self->h = NULL;
+	self->parsing = 0;
 
 	char *kwlist[] = {"target_send", "allow_comments", "multiple_values",
 	                  "use_float", NULL};
