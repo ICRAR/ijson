@@ -4,7 +4,7 @@
 
 * The `yajl2_c` backend now raises `ValueError: generator already executing`,
   like the other backends, when a coroutine or generator is used
-  by code it is calling itself (e.g., a target that sends more data
+  by code it calls while parsing (e.g., a target that sends more data
   to the coroutine feeding it, or a `map_type` that asks for the next item).
   It used to reenter yajl, which is not reentrant,
   and could end up reading and writing outside yajl's state stack.

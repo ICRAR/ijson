@@ -112,6 +112,20 @@ def test_map_type_cannot_advance_its_generator(backend):
         next(items)
 
 
+def test_map_type_cannot_advance_its_generator_to_available_item(backend):
+    """
+    Same as above, but when map_type is called there's already an item available
+    from the same chunk of data -- yajl2_c used to return it.
+    """
+    def map_type():
+        return next(items)
+
+    items = backend.items_gen(io.BytesIO(b'[1, {}, 2]'), 'item', map_type=map_type)
+    assert 1 == next(items)
+    with pytest.raises(ValueError, match="already executing"):
+        next(items)
+
+
 COMMON_DATA = b'''
     {
         "skip": "skip_value",
