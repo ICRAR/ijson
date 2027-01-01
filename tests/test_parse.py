@@ -1,6 +1,7 @@
 """Tests for the ijson.parse method"""
 
 import sys
+import tracemalloc
 
 import pytest
 
@@ -75,3 +76,25 @@ def test_parse_array_under_empty_top_level_key(adaptor):
         ('', 'end_map', None),
     ]
     assert expected_parse_events == adaptor.parse(json)
+
+
+def test_parse_deeply_nested_prefix_memory_is_linear(backend):
+    depth = 4000
+    data = (b'{"a":' * depth) + b'1' + (b'}' * depth)
+    tracemalloc.start()
+    try:
+        count = 0
+        longest_prefix = 0
+        for prefix, event, value in backend.parse(data, buf_size=256):
+            count += 1
+            longest_prefix = max(longest_prefix, len(prefix))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert count == 3 * depth + 1
+    assert longest_prefix == 2 * depth - 1
+    # A small buf_size keeps the pipeline from buffering the events
+    # of one whole chunk, so this measures the retained prefix state.
+    # Keeping a full prefix for every level would retain tens of
+    # megabytes here; only the current prefix may be retained.
+    assert peak < 5 * 1024 * 1024
